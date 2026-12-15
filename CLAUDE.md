@@ -1,27 +1,30 @@
-# userscripts_Canh — ghi chú cho Claude
+# userscripts_Canh — notes for Claude
 
-Repo **public** chứa các userscript Tampermonkey (Chrome trên macOS) của Cảnh.
-Tampermonkey tự cập nhật từ `@updateURL` trỏ về nhánh `main`.
+**Public** repo of Cảnh's Tampermonkey userscripts (Chrome on macOS).
+Tampermonkey auto-updates each script from its `@updateURL`, which points to the `main` branch.
 
-## Danh sách script
+## Scripts
 
-| File | Tên trong Tampermonkey | Site | Ghi chú |
-|---|---|---|---|
-| `scripts/zalo-web-plus.user.js` | Zalo Web+ (Cảnh) | chat.zalo.me | Banner, tin chưa đọc cam nhấp nháy, ẩn media/avatar theo người, dịch, ẩn người, theme |
-| `scripts/google-chat-plus.user.js` | Google Chat – Tô vàng tin chưa đọc + xem trước + Theme | chat.google.com | Tô vàng chưa đọc, hover xem trước, nút theme |
-| `scripts/messenger-cleaner.user.js` | Messenger Cleaner – ẩn banner Zalopay & thanh tin nhắn ghim | facebook.com, messenger.com | Ẩn banner thanh toán + thanh tin ghim |
-| `scripts/facebook-emoji-sticker-preloader.user.js` | Facebook Emoji + Sticker Preloader | facebook.com, messenger.com | Mở panel emoji/sticker 1 lần để tải sẵn |
-| `scripts/cashflow-hide-banner.user.js` | CashFlow - Hide Google Apps Script Banner | script.google.com/macros | Ẩn banner cảnh báo Apps Script của CashFlow |
-| `scripts/default-media-volume.user.js` | Default media volume 10% | mọi site | Đặt âm lượng media mặc định 10% |
+| File | Site | What it does |
+|---|---|---|
+| `scripts/zalo-web-plus.user.js` | chat.zalo.me | Hides banners; orange blinking unread rows; per-person hiding of media/avatar; message translation; hide people from the list; themes |
+| `scripts/google-chat-plus.user.js` | chat.google.com | Yellow blinking unread conversations; hover preview of the last message; theme button |
+| `scripts/messenger-cleaner.user.js` | facebook.com, messenger.com | Hides payment promo banners (Zalopay etc.) and the pinned-message bar |
+| `scripts/facebook-emoji-sticker-preloader.user.js` | facebook.com, messenger.com | Opens the emoji/sticker panels once to preload icons |
+| `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app |
+| `scripts/default-media-volume.user.js` | all sites | Sets the default media volume to 10% |
 
-## Quy tắc khi sửa
+## Rules for changes
 
-1. Mỗi thay đổi một script: **luôn tăng `@version`** (không tăng thì Tampermonkey không nhận update).
-2. Giữ nguyên `@name` và `@namespace` (đổi là Tampermonkey coi như script mới).
-3. Mọi script phải có `@updateURL` và `@downloadURL` =
+1. **Language:** README, CLAUDE.md and any other docs, commit messages and PR text are written in **English only**.
+   Code comments, `@name`/`@description` and on-screen UI text in the scripts may stay in Vietnamese.
+   Never translate strings the scripts use to match page text (for example Facebook's Vietnamese labels).
+2. On every change to a script, **always bump `@version`**; otherwise Tampermonkey will not pick up the update.
+3. Never change `@name` or `@namespace`; Tampermonkey would treat the script as a new one.
+4. Every script must have `@updateURL` and `@downloadURL` set to
    `https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/<file>`.
-4. **Không đưa secret vào code** (repo public). Secret đọc bằng `GM_getValue`, người dùng nhập qua `GM_registerMenuCommand`.
-5. Trước khi push: `node --check scripts/*.user.js`.
-6. Script mới: thêm vào bảng trên và vào `README.md`.
-7. Mặc định cho script có giao diện: danh sách theme (Dim, Dracula, Luxury, Business, Silk, Classic, Indigo, Neon, Glass, Sky, Dark, Night; sắp xếp/ghim/xoá được), mọi thao tác xoá cần xác nhận, phát âm báo khi thao tác lưu xong.
-8. Quy trình: tạo nhánh, commit, push, rồi hỏi người dùng có merge vào `main` không.
+5. **No secrets in code** (the repo is public). Read secrets with `GM_getValue`; the user enters them once via `GM_registerMenuCommand`.
+6. Before pushing, run `node --check scripts/*.user.js`.
+7. New script: add it to the table above and to `README.md`.
+8. Defaults for scripts with a UI: a theme list (Dim, Dracula, Luxury, Business, Silk, Classic, Indigo, Neon, Glass, Sky, Dark, Night; reorderable, pinnable, deletable), a confirmation before every delete, and a sound when a save finishes.
+9. Workflow: create a branch, commit, push, then ask the user whether to merge into `main`.

@@ -1,18 +1,18 @@
 # userscripts_Canh
 
-Userscript Tampermonkey của Cảnh. Bấm link **Cài đặt** để Tampermonkey cài hoặc cập nhật.
-Script tự cập nhật từ nhánh `main` qua `@updateURL`.
+Personal Tampermonkey userscripts. Click **Install** to install or update a script in Tampermonkey.
+Scripts update themselves from the `main` branch via `@updateURL`.
 
-| Script | Cài đặt |
-|---|---|
-| Zalo Web+ (Cảnh) | [Cài đặt](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/zalo-web-plus.user.js) |
-| Google Chat – Tô vàng tin chưa đọc + xem trước + Theme | [Cài đặt](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/google-chat-plus.user.js) |
-| Messenger Cleaner – ẩn banner Zalopay & thanh tin nhắn ghim | [Cài đặt](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/messenger-cleaner.user.js) |
-| Facebook Emoji + Sticker Preloader | [Cài đặt](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/facebook-emoji-sticker-preloader.user.js) |
-| CashFlow - Hide Google Apps Script Banner | [Cài đặt](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/cashflow-hide-banner.user.js) |
-| Default media volume 10% | [Cài đặt](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/default-media-volume.user.js) |
+| Script | Site | Install |
+|---|---|---|
+| Zalo Web+ | chat.zalo.me | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/zalo-web-plus.user.js) |
+| Google Chat Plus: unread highlight, message preview, themes | chat.google.com | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/google-chat-plus.user.js) |
+| Messenger Cleaner: hide payment banners and the pinned-message bar | facebook.com, messenger.com | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/messenger-cleaner.user.js) |
+| Facebook Emoji + Sticker Preloader | facebook.com, messenger.com | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/facebook-emoji-sticker-preloader.user.js) |
+| CashFlow: hide Google Apps Script banner | script.google.com/macros | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/cashflow-hide-banner.user.js) |
+| Default media volume 10% | all sites | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/default-media-volume.user.js) |
 
-## Nhận cập nhật nhanh
+## Getting updates quickly
 
-Tampermonkey Dashboard → Settings → *Script Update* → chọn chu kỳ kiểm tra,
-hoặc Dashboard → Utilities → *Check for userscript updates* để cập nhật ngay.
+Tampermonkey checks for updates on the interval set in Dashboard → Settings → *Userscript Update*.
+To update right away, click the Tampermonkey icon and choose *Check for userscript updates*.
