@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Search: gọn tab (All, Images, AI Mode, Tools)
 // @namespace    GoogleSearchTabs
-// @version      1.1.0
+// @version      1.2.0
 // @description  Chỉ giữ tab Tất cả, Hình ảnh, Chế độ AI, Công cụ; các tab khác (Mua sắm, Video, Video ngắn, Tin tức…) chuyển vào nút trong Công cụ. Gom các tab lại và căn giữa. Chạy được trên Tampermonkey Firefox Android.
 // @match        https://www.google.com/search*
 // @match        https://www.google.com.vn/search*
@@ -19,6 +19,9 @@
     // Tab được giữ lại (so theo chữ, VI + EN). Không dịch các chuỗi này — dùng để khớp chữ trên trang.
     const KEEP_RE = /^(all|tất cả|images|hình ảnh|ai mode|chế độ ai|tools|công cụ)$/i;
     const TOOLS_RE = /^(tools|công cụ)$/i;
+    const SAVES_RE = /^(saves|saved|đã lưu|mục đã lưu)$/i;
+    // Tên mọi tab của Google (để nhận ra hàng tab trên mọi trang con: Tất cả, Hình ảnh, Video…)
+    const TAB_NAME_RE = /^(all|tất cả|images|hình ảnh|ai mode|chế độ ai|videos?|shopping|mua sắm|short videos|video ngắn|news|tin tức|web|books|sách|forums|diễn đàn|flights|chuyến bay|finance|tài chính|maps|bản đồ|more|thêm)$/i;
     // Tham số udm của tab giữ lại: 2 = Hình ảnh, 50 = AI Mode
     const KEEP_UDM = new Set(['2', '50']);
 
@@ -42,9 +45,6 @@
 
     const css = `
         [${MARK}="hide"] { display: none !important; }
-        [${MARK}="row"] { justify-content: center !important; }
-        [${MARK}="row"] > [${MARK}="first"] { margin-inline-start: auto !important; }
-        [${MARK}="row"] > [${MARK}="last"]  { margin-inline-end: auto !important; }
         /* Panel tab ẩn: nổi trên trang, căn giữa màn hình, xếp hàng ngang (tự xuống dòng) */
         #${PANEL_ID} {
             display: none; position: absolute; z-index: 2147483000;
@@ -81,13 +81,16 @@
 
     // Tìm hàng tab: cha chung của link "Hình ảnh" (udm=2) chứa >= 3 mục
     function findTabRow() {
-        const imgLink = [...document.querySelectorAll('a[href*="udm=2"]')]
-            .find(a => !a.closest('#search, #rso, #botstuff') && KEEP_RE.test(txt(a)));
-        let row = imgLink;
-        while (row && row.parentElement && row !== document.body) {
-            const p = row.parentElement;
-            if (p.children.length >= 3 && p.querySelectorAll('a[href*="/search"]').length >= 2) return p;
-            row = p;
+        const tabLinks = [...document.querySelectorAll('a[href*="udm="], a[href*="tbm="], a[href*="/search?"]')]
+            .filter(a => !a.closest('#search, #rso, #botstuff, #center_col, #islrg') && TAB_NAME_RE.test(txt(a)));
+        for (const link of tabLinks) {
+            let row = link;
+            while (row && row.parentElement && row !== document.body) {
+                const p = row.parentElement;
+                const names = [...p.children].filter(c => TAB_NAME_RE.test(txt(c)) || TAB_NAME_RE.test(txt(c.querySelector('a') || c))).length;
+                if (p.children.length >= 3 && names >= 2) return p;
+                row = p;
+            }
         }
         return null;
     }
@@ -147,29 +150,48 @@
     // ===== [C] CĂN GIỮA HÀNG TAB THEO CHIỀU NGANG CỦA CẢ TRANG =====
     // Google đặt hàng tab theo cột kết quả (lệch trái), nên dời cả hàng bằng `left`
     // sao cho tâm các tab đang hiện trùng tâm màn hình.
-    function centerRow(row, visible) {
+    // Dời hàng tab + khối Công cụ CÙNG một khoảng để chúng vẫn nằm cạnh nhau,
+    // và cả cụm (tab đầu .. Công cụ) nằm giữa màn hình.
+    function centerRow(row, visible, toolsBox) {
         if (!visible.length) return;
-        row.style.setProperty('left', '0px', 'important');
-        const a = visible[0].getBoundingClientRect();
-        const b = visible[visible.length - 1].getBoundingClientRect();
-        if (!a.width && !b.width) return;
-        const mid = (a.left + b.right) / 2;
+        const parts = [row, toolsBox].filter(Boolean);
+        parts.forEach(el => el.style.setProperty('left', '0px', 'important'));
+        const rects = visible.concat(toolsBox ? [toolsBox] : []).map(e => e.getBoundingClientRect()).filter(r => r.width);
+        if (!rects.length) return;
+        const left = Math.min(...rects.map(r => r.left));
+        const right = Math.max(...rects.map(r => r.right));
         const vw = document.documentElement.clientWidth;
-        let dx = Math.round(vw / 2 - mid);
+        let dx = Math.round(vw / 2 - (left + right) / 2);
         // Không đẩy tab nào ra khỏi màn hình
-        dx = Math.max(dx, 8 - a.left);
-        dx = Math.min(dx, vw - 8 - b.right);
-        row.style.setProperty('left', dx + 'px', 'important');
+        dx = Math.max(dx, 8 - left);
+        dx = Math.min(dx, vw - 8 - right);
+        parts.forEach(el => {
+            el.style.setProperty('position', 'relative', 'important');
+            el.style.setProperty('left', dx + 'px', 'important');
+        });
     }
 
     function findTools(row) {
-        // Công cụ có thể nằm trong hàng tab hoặc ngay cạnh
-        const scope = row.closest('[role="navigation"]') || row.parentElement || document;
-        return [...scope.querySelectorAll('div, a, span, button, g-popup')]
-            .find(el => TOOLS_RE.test(txt(el)) && el.children.length <= 3) || null;
+        // Công cụ có thể nằm trong hàng tab hoặc ở khối anh em gần đó (leo tối đa 4 cấp)
+        let scope = row;
+        for (let i = 0; i < 4 && scope.parentElement; i++) {
+            scope = scope.parentElement;
+            const el = [...scope.querySelectorAll('div, a, span, button, g-popup')]
+                .find(e => TOOLS_RE.test(txt(e)) && e.children.length <= 3 && !e.closest('#' + PANEL_ID));
+            if (el) return el;
+        }
+        return null;
     }
 
-    let busy = false, lastRow = null, lastVisible = [];
+    // Khối ngoài cùng của nút Công cụ mà KHÔNG chứa hàng tab (để dời cùng hàng tab)
+    function toolsBoxOf(tools, row) {
+        if (!tools || row.contains(tools)) return null;
+        let box = tools;
+        while (box.parentElement && !box.parentElement.contains(row)) box = box.parentElement;
+        return box;
+    }
+
+    let busy = false, lastRow = null, lastVisible = [], lastToolsBox = null;
     function apply() {
         if (busy) return;
         busy = true;
@@ -185,14 +207,6 @@
                 if (kind === 'hide') item.setAttribute(MARK, 'hide');
                 else { if (item.getAttribute(MARK) === 'hide') item.removeAttribute(MARK); visible.push(item); }
             }
-            // Căn giữa an toàn cả khi hàng tràn (cuộn ngang trên điện thoại)
-            row.querySelectorAll(`:scope > [${MARK}="first"], :scope > [${MARK}="last"]`).forEach(e => e.removeAttribute(MARK));
-            if (visible.length) {
-                visible[0].setAttribute(MARK, 'first');
-                if (visible.length > 1) visible[visible.length - 1].setAttribute(MARK, 'last');
-            }
-            centerRow(row, visible);
-            lastRow = row; lastVisible = visible;
 
             const panel = buildPanel(row);
             let tools = findTools(row);
@@ -209,6 +223,19 @@
                 // Bấm Công cụ: vẫn mở bộ lọc của Google + bật/tắt hàng nút tab ẩn
                 tools.addEventListener('click', () => { placePanel(panel, row); panel.classList.toggle('open'); }, true);
             }
+
+            // Ẩn nút "Saves"/"Đã lưu" (trang Hình ảnh) nằm ngoài hàng tab
+            let sc = row;
+            for (let i = 0; i < 4 && sc.parentElement; i++) sc = sc.parentElement;
+            sc.querySelectorAll('a, div, span').forEach(e => {
+                if (e.children.length <= 3 && SAVES_RE.test(txt(e)) && !e.closest('#' + PANEL_ID)) {
+                    (e.closest('a') || e).setAttribute(MARK, 'hide');
+                }
+            });
+
+            const toolsBox = toolsBoxOf(tools, row);
+            centerRow(row, visible, toolsBox);
+            lastRow = row; lastVisible = visible; lastToolsBox = toolsBox;
         } finally {
             busy = false;
         }
@@ -222,7 +249,7 @@
         new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
         // Xoay màn hình / đổi cỡ cửa sổ: căn giữa lại
         window.addEventListener('resize', () => {
-            if (lastRow) centerRow(lastRow, lastVisible);
+            if (lastRow) centerRow(lastRow, lastVisible, lastToolsBox);
             const panel = document.getElementById(PANEL_ID);
             if (panel && lastRow) placePanel(panel, lastRow);
         });
