@@ -46,6 +46,8 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 - `buildPanel()`: creates the panel once and closes it on outside click.
 - `findTabRow()`: finds the tab row as the first ancestor of a tab link (`udm`/`tbm`) holding >= 2 tab names; works when Images or another tab is the selected one. Fix here if Google changes its markup.
 - `classify(item)`: keep/hide decision per tab. `findTools(row)`: returns Google's Tools button `#hdtb-tls` (lives in a separate branch `.yeKjxb`, far from the row), else searches by text up to 10 levels up. A fallback button (`data-gst-fallback`) is added only after `readyState === 'complete'` and is removed once the real one appears.
+- `txt(el)`: first non-empty text line (mobile tabs may carry an extra line/icon), used for every name match.
+- `[D]` Debug overlay: add `&gstdebug=1` to a search URL to show a status box (version, row, visible tabs, Tools, tab links found). Use it to diagnose mobile (Firefox Android) without DevTools.
 - `apply()`: main pass. `schedule()` runs it on the next animation frame (throttle, not debounce: Google mutates the DOM constantly while loading). The observer watches `document.documentElement` from document-start. `lastRow`/`lastTools` are reused while still connected.
 
 ### `google-storage-nag-hider.user.js`

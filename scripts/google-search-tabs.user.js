@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Search: gọn tab (All, Images, AI Mode, Tools)
 // @namespace    GoogleSearchTabs
-// @version      1.4.1
+// @version      1.4.2
 // @description  Chỉ giữ tab Tất cả, Hình ảnh, Chế độ AI, Công cụ; các tab khác (Mua sắm, Video, Video ngắn, Tin tức…) chuyển vào nút trong Công cụ. Gom các tab lại và căn giữa. Chạy được trên Tampermonkey Firefox Android.
 // @match        https://www.google.com/search*
 // @match        https://www.google.com.vn/search*
@@ -82,7 +82,13 @@
     }
     addStyle();
 
-    const txt = el => (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ');
+    // Lấy dòng chữ đầu tiên của phần tử (trên điện thoại tab có thể kèm dòng phụ/biểu tượng)
+    const txt = el => {
+        if (!el) return '';
+        const raw = (el.innerText || el.textContent || '').replace(/\u00a0/g, ' ');
+        const first = raw.split('\n').map(t => t.trim()).find(Boolean) || '';
+        return first.replace(/\s+/g, ' ').replace(/\s*[▾▼⏷]$/, '');
+    };
     function paramsOf(a) {
         try { return new URL(a.href, location.href).searchParams; } catch (e) { return null; }
     }
@@ -90,7 +96,7 @@
     // Tìm hàng tab: cha chung của link "Hình ảnh" (udm=2) chứa >= 3 mục
     function findTabRow() {
         const tabLinks = [...document.querySelectorAll('a[href*="udm="], a[href*="tbm="], a[href*="/search?"]')]
-            .filter(a => !a.closest('#search, #rso, #botstuff, #center_col, #islrg') && TAB_NAME_RE.test(txt(a)));
+            .filter(a => !a.closest('#rso, #botstuff, #islrg, #' + PANEL_ID) && TAB_NAME_RE.test(txt(a)));
         for (const link of tabLinks) {
             let row = link;
             while (row && row.parentElement && row !== document.body) {
@@ -310,6 +316,32 @@
     new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
     // Tải xong hẳn (font, ảnh) -> bố cục lại; tạo nút Công cụ dự phòng nếu vẫn chưa có
     window.addEventListener('load', schedule);
+
+    // ===== [D] CHẨN ĐOÁN: thêm &gstdebug=1 vào URL tìm kiếm để hiện khung trạng thái =====
+    const DEBUG = /[?&#]gstdebug=1/.test(location.href);
+    function debugBox() {
+        if (!DEBUG || !document.body) return;
+        let box = document.getElementById('gst-debug');
+        if (!box) {
+            box = document.createElement('pre');
+            box.id = 'gst-debug';
+            box.style.cssText = 'position:fixed;left:4px;right:4px;bottom:4px;z-index:2147483647;max-height:45vh;overflow:auto;' +
+                'margin:0;padding:8px;font:11px/1.35 monospace;white-space:pre-wrap;background:#111;color:#0f0;border-radius:8px;opacity:.92';
+            document.body.appendChild(box);
+        }
+        const links = [...document.querySelectorAll('a[href*="udm="], a[href*="tbm="], a[href*="/search?"]')]
+            .filter(a => !a.closest('#rso, #botstuff, #islrg, #gst-debug, #' + PANEL_ID))
+            .slice(0, 25).map(a => `"${txt(a)}" ${(a.getAttribute('href') || '').match(/(udm|tbm)=\w+/)?.[0] || ''}`);
+        box.textContent = [
+            `GST ${typeof GM_info !== 'undefined' ? GM_info.script.version : '?'} | ${navigator.userAgent.slice(0, 80)}`,
+            `readyState=${document.readyState} vw=${document.documentElement.clientWidth}`,
+            `row=${lastRow ? lastRow.tagName + '.' + lastRow.className + ' children=' + lastRow.children.length : 'KHÔNG THẤY'}`,
+            `visible=${lastVisible.map(e => '"' + txt(e) + '"').join(', ')}`,
+            `tools=${lastTools ? (lastTools.id || lastTools.className || lastTools.tagName) : 'KHÔNG THẤY'}`,
+            'links:', ...links,
+        ].join('\n');
+    }
+    if (DEBUG) setInterval(debugBox, 1000);
 
     function start() {
         addStyle();
