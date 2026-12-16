@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Search: gọn tab (All, Images, AI Mode, Tools)
 // @namespace    GoogleSearchTabs
-// @version      1.4.0
+// @version      1.4.1
 // @description  Chỉ giữ tab Tất cả, Hình ảnh, Chế độ AI, Công cụ; các tab khác (Mua sắm, Video, Video ngắn, Tin tức…) chuyển vào nút trong Công cụ. Gom các tab lại và căn giữa. Chạy được trên Tampermonkey Firefox Android.
 // @match        https://www.google.com/search*
 // @match        https://www.google.com.vn/search*
@@ -187,11 +187,23 @@
         const mid = span(midEls), right = span(rightEls);
         if (mid && right) {
             const dxMid = Math.round(vw / 2 - (mid.left + mid.right) / 2);
-            const dxRight = Math.round(barRight - right.right);
+            // Cụm phải: AI Mode và Công cụ không nằm cạnh nhau trong DOM (All/Images ở giữa),
+            // nên tính đích riêng cho từng mục, xếp sát nhau từ mép phải sang trái.
+            const GAP = 24;
+            const ordered = rightEls.map(el => ({ el, r: el.getBoundingClientRect() }))
+                .filter(o => o.r.width).sort((a, b) => a.r.left - b.r.left);
+            const moves = [];
+            let x = barRight;
+            for (let i = ordered.length - 1; i >= 0; i--) {
+                const { el, r } = ordered[i];
+                moves.push([el, Math.round(x - r.right)]);
+                x = x - r.width - GAP;
+            }
+            const rightGroupLeft = x + GAP;
             // Đủ chỗ (cách nhau >= 32px) thì chia 2 cụm; không thì rơi xuống kiểu gom giữa
-            if (mid.right + dxMid + 32 <= right.left + dxRight && mid.left + dxMid >= 8) {
+            if (mid.right + dxMid + 32 <= rightGroupLeft && mid.left + dxMid >= 8) {
                 midEls.forEach(el => shift(el, dxMid));
-                rightEls.forEach(el => shift(el, dxRight));
+                moves.forEach(([el, dx]) => shift(el, dx));
                 return;
             }
         }
@@ -205,12 +217,16 @@
     }
 
     function findTools(row) {
-        // Công cụ có thể nằm trong hàng tab hoặc ở khối anh em gần đó (leo tối đa 4 cấp)
+        // 1) Nút Công cụ thật của Google có id cố định
+        const byId = document.getElementById('hdtb-tls');
+        if (byId) return byId;
+        // 2) Dò theo chữ, leo dần lên tối đa 10 cấp (Công cụ thường nằm ở nhánh khác, khá xa hàng tab)
         let scope = row;
-        for (let i = 0; i < 4 && scope.parentElement; i++) {
+        for (let i = 0; i < 10 && scope.parentElement && scope !== document.body; i++) {
             scope = scope.parentElement;
             const el = [...scope.querySelectorAll('div, a, span, button, g-popup')]
-                .find(e => TOOLS_RE.test(txt(e)) && e.children.length <= 3 && !e.closest('#' + PANEL_ID));
+                .find(e => TOOLS_RE.test(txt(e)) && e.children.length <= 3 &&
+                           !e.closest('#' + PANEL_ID + ', [data-gst-fallback], #search, #rso'));
             if (el) return el;
         }
         return null;
@@ -243,16 +259,23 @@
             }
 
             const panel = buildPanel(row);
-            let tools = (lastTools && lastTools.isConnected) ? lastTools : findTools(row);
-            if (!tools) {
-                // Không thấy nút Công cụ -> tự thêm 1 nút
+            // Chỉ dùng lại nút đã lưu nếu là nút thật; nút tự tạo thì luôn tìm lại nút thật
+            let tools = (lastTools && lastTools.isConnected && !lastTools.hasAttribute('data-gst-fallback'))
+                ? lastTools : findTools(row);
+            const fallback = row.querySelector('[data-gst-fallback]');
+            if (tools && fallback) fallback.remove();          // đã thấy nút thật -> bỏ nút tự tạo
+            if (!tools && fallback) tools = fallback;
+            // Trang đang tải thì nút Công cụ có thể chưa xuất hiện -> chờ, KHÔNG tự tạo.
+            // Tải xong vẫn không thấy -> tự thêm 1 nút.
+            if (!tools && document.readyState === 'complete') {
                 tools = document.createElement('a');
+                tools.setAttribute('data-gst-fallback', '1');
                 tools.textContent = 'Công cụ';
                 tools.href = 'javascript:void(0)';
                 tools.style.cssText = 'padding:0 12px;align-self:center;cursor:pointer;color:inherit;text-decoration:none';
                 row.appendChild(tools);
             }
-            if (!tools.hasAttribute('data-gst-tools')) {
+            if (tools && !tools.hasAttribute('data-gst-tools')) {
                 tools.setAttribute('data-gst-tools', '1');
                 // Bấm Công cụ: vẫn mở bộ lọc của Google + bật/tắt hàng nút tab ẩn
                 tools.addEventListener('click', () => { placePanel(panel, row); panel.classList.toggle('open'); }, true);
@@ -285,6 +308,8 @@
     };
     // Theo dõi từ document-start để bắt hàng tab ngay khi nó vừa xuất hiện
     new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+    // Tải xong hẳn (font, ảnh) -> bố cục lại; tạo nút Công cụ dự phòng nếu vẫn chưa có
+    window.addEventListener('load', schedule);
 
     function start() {
         addStyle();
