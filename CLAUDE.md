@@ -7,7 +7,7 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 
 | File | Site | What it does |
 |---|---|---|
-| `scripts/zalo-web-plus.user.js` | chat.zalo.me | Hides banners; orange blinking unread rows; per-person hiding of media/avatar; message translation; hide people from the list; themes |
+| `scripts/zalo-web-plus.user.js` | chat.zalo.me | Hides banners; orange blinking unread rows + red unread count; per-person (1-1 chat) and per-image hiding of media/avatar; message translation with language pickers; links open in a new tab; resizable list; hide people from the list; themes; home view |
 | `scripts/google-chat-plus.user.js` | chat.google.com | Yellow blinking unread conversations; hover preview of the last message; theme button |
 | `scripts/messenger-cleaner.user.js` | facebook.com, messenger.com | Hides payment promo banners (Zalopay etc.), the pinned-message bar and the Communities tab; per-chat blur of images/avatars/stickers/GIFs (only text stays readable); ⚙️ settings button next to the "Chats" title opens a panel (current chat on/off, option switches, list of hidden chats); 👁/🙈 button on each image/sticker to show/hide it individually |
 | `scripts/facebook-emoji-sticker-preloader.user.js` | facebook.com, messenger.com | Opens the emoji/sticker panels once to preload icons |
@@ -66,11 +66,20 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 - `[C]` Tampermonkey menu: save this page, clear the list (with confirm), switch target, on/off; `ding()` plays the save sound.
 
 ### `zalo-web-plus.user.js`
-- Utilities: `ding()`, `toast()`. Themes: `DEFAULT_THEMES`, `themeCSS()`, `applyTheme()`, `openThemes()`.
-- Unread rows: `isUnread()`, `scan()`, `closeGaps()`, `unreadList()`, `badge()`.
-- Per-person media/avatar hiding: `MEDIA`, `refreshMediaCSS()`, `headerButtons()`.
-- Banners: `killBanners()`. Nav/settings UI: `makeTab()`, `addNavButtons()`, `panel()`, `confirmBtn()`, `openSettings()`.
-- Translation: `LANGS`, `gtranslate()`, `pumpTr()`, `translateAll()`. Home view: `goHome()`, `homeRender()`. Entry: `start()`.
+- Runs at `document-start`: `css`, `themeStyle`, `avaStyle`, `splitStyle` are added before Zalo draws (no photo flash). `start()` waits for `body`, then `scan()` on a MutationObserver (150 ms) + every 1.5 s.
+- Storage keys `K` (localStorage of chat.zalo.me): `people` (per-person blur/ava/hide), `known`, `themes`, `theme`, `trFrom`/`trTo`, `sideW` (list width), `img1` (per-image show/hide by `data-qid`).
+- Utilities: `ding()`, `toast()`, `$`/`$$`, `itemId()`, `itemName()`, `currentId()` (header avatar `data-ava-uid`).
+- Themes: `DEFAULT_THEMES`, `themeCSS()` (list darker, chat pane lighter), `applyTheme()`, `openThemes()`.
+- Unread: `isUnread()` (Zalo's `unread_conv` via `zaloUnread()` first, then bold/badge hints), `scan()`, `closeGaps()` (hidden people), `unreadList()`, `badge()` (red count on the Messages tab).
+- Zalo local data (read-only IndexedDB `zdb_<uid>`): `openZdb()`, `getAll(store)`, `refreshUnread()`, `fullLast()`, `isCipher()` (e2ee text), `textOf()`.
+- Per-person media/avatar hiding (1-1 chat only): `MEDIA`, `refreshMediaCSS()` (CSS `body:has(#ava_chat_box_view .zavatar-single img[data-ava-uid])`), `revealed`, `headerButtons()` (👁/🙈 photos + 🌐 translate + language pickers, next to the chat name).
+- Per-image 👁/🙈: `ONE` (image/video/gif containers), `imageButtons()`; CSS `.zp-eye`, `.zp-show1` / `.zp-hide1` (4× `#messageViewScroll` to beat the per-person rule).
+- Links in messages/reminders: `linkOf()` + capture click listener → `window.open` (Zalo keeps the URL in `data-content`, no `href`).
+- List/chat splitter: `applySideW()`, `placeSplitter()` (`#zp-split`, drag to resize, double-click = default).
+- Reminders: CSS `.message-info:has(.reminder-msg-info-text)`; `fillReminders()` restores titles cut with "..." from `topic_v2`.
+- Layout: CSS `#contact-search{order:99}`, `#chatViewContainer>#header{order:99}` (bars at the bottom).
+- Banners: `killBanners()`. Nav/settings UI: `makeTab()`, `addNavButtons()`, `panel()` (closes on one click outside), `confirmBtn()`, `openSettings()`.
+- Translation: `LANGS`, `gtranslate()` (key `from\u0001to\u0001text`), `pumpTr()`, `translateMsg()`, `translateAll()`, `clearTr()`. Home view: `goHome()`, `homeRender()` (fixed panel right of `#sidebarNav`).
 
 ### `google-chat-plus.user.js`
 - Settings: `PREVIEW_LINES`, `PREVIEW_DELAY`, `STORE_KEY`, `THEME_KEY`; selectors `ITEM_SEL`, `SIDE`, `LIST`, `CHAT`.
