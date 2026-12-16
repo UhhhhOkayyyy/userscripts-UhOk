@@ -40,12 +40,13 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 ### `google-search-tabs.user.js`
 - `[A]` `TAB_NAME_RE` (all Google tab names, used to locate the row on every vertical: All, Images, Videos…), `SAVES_RE` (Images page "Saves" button, hidden), `KEEP_RE`, `TOOLS_RE`, `KEEP_UDM`: which tabs stay (matched by visible text VI/EN, or `udm` 2 = Images, 50 = AI Mode).
 - `[B]` `HIDDEN_TABS`: links shown under Tools (built from the current `q`; add/remove tabs here).
+- `PRE_HIDE`: CSS-only pre-hide at document-start (`[role=list] > [role=listitem]:has(a[href*="udm=28"]…)`), so unwanted tabs never flash. Add a tab's `udm`/path here to hide it before JS runs.
 - `css`: hiding, panel style (absolute, appended to `body`, centered on screen with `left: 50%` + `translateX(-50%)`).
 - `[C]` `centerRow(row, visible, toolsBox)`: shifts the tab row and the Tools block by the same `left` so they stay side by side and the group sits at the page center. `toolsBoxOf()`: outer Tools block that does not contain the row. Re-run on `resize`. `placePanel()`: puts the panel just below the row.
 - `buildPanel()`: creates the panel once and closes it on outside click.
 - `findTabRow()`: finds the tab row as the first ancestor of a tab link (`udm`/`tbm`) holding >= 2 tab names; works when Images or another tab is the selected one. Fix here if Google changes its markup.
 - `classify(item)`: keep/hide decision per tab. `findTools(row)`: locates the Tools button up to 4 levels above the row (adds one if missing).
-- `apply()`: main pass, re-run by a debounced `MutationObserver`.
+- `apply()`: main pass. `schedule()` runs it on the next animation frame (throttle, not debounce: Google mutates the DOM constantly while loading). The observer watches `document.documentElement` from document-start. `lastRow`/`lastTools` are reused while still connected.
 
 ### `google-storage-nag-hider.user.js`
 - `SHOW_FROM_PERCENT` (94): at or above it nothing is hidden.

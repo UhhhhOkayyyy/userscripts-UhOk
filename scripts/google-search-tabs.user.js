@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Search: gọn tab (All, Images, AI Mode, Tools)
 // @namespace    GoogleSearchTabs
-// @version      1.2.0
+// @version      1.3.0
 // @description  Chỉ giữ tab Tất cả, Hình ảnh, Chế độ AI, Công cụ; các tab khác (Mua sắm, Video, Video ngắn, Tin tức…) chuyển vào nút trong Công cụ. Gom các tab lại và căn giữa. Chạy được trên Tampermonkey Firefox Android.
 // @match        https://www.google.com/search*
 // @match        https://www.google.com.vn/search*
@@ -43,7 +43,15 @@
     const PANEL_ID = 'gst-hidden-tabs';
     const MARK = 'data-gst';
 
+    // Ẩn sẵn bằng CSS ngay từ lúc tải trang (trước khi JS chạy) -> không còn chớp tab thừa.
+    // Dựa theo link của từng tab trong hàng tab (div[role=list] > div[role=listitem] > a[href]).
+    const PRE_HIDE = [
+        'a[href*="udm=7&"]', 'a[href$="udm=7"]', 'a[href*="udm=28"]', 'a[href*="udm=39"]',
+        'a[href*="udm=18"]', 'a[href*="udm=14"]', 'a[href*="udm=36"]', 'a[href*="udm=41"]',
+        'a[href*="tbm="]', 'a[href*="/travel/"]', 'a[href*="/maps"]', 'a[href*="/finance"]',
+    ].join(',');
     const css = `
+        [role="navigation"] [role="list"] > [role="listitem"]:has(${PRE_HIDE}) { display: none !important; }
         [${MARK}="hide"] { display: none !important; }
         /* Panel tab ẩn: nổi trên trang, căn giữa màn hình, xếp hàng ngang (tự xuống dòng) */
         #${PANEL_ID} {
@@ -191,12 +199,13 @@
         return box;
     }
 
-    let busy = false, lastRow = null, lastVisible = [], lastToolsBox = null;
+    let busy = false, lastRow = null, lastVisible = [], lastToolsBox = null, lastTools = null;
     function apply() {
         if (busy) return;
         busy = true;
         try {
-            const row = findTabRow();
+            // Dùng lại hàng tab đã tìm nếu vẫn còn trên trang (đỡ quét cả DOM mỗi khung hình)
+            const row = (lastRow && lastRow.isConnected) ? lastRow : findTabRow();
             if (!row) return;
             row.setAttribute(MARK, 'row');
 
@@ -209,7 +218,7 @@
             }
 
             const panel = buildPanel(row);
-            let tools = findTools(row);
+            let tools = (lastTools && lastTools.isConnected) ? lastTools : findTools(row);
             if (!tools) {
                 // Không thấy nút Công cụ -> tự thêm 1 nút
                 tools = document.createElement('a');
@@ -235,18 +244,26 @@
 
             const toolsBox = toolsBoxOf(tools, row);
             centerRow(row, visible, toolsBox);
-            lastRow = row; lastVisible = visible; lastToolsBox = toolsBox;
+            lastRow = row; lastVisible = visible; lastToolsBox = toolsBox; lastTools = tools;
         } finally {
             busy = false;
         }
     }
 
-    let t = null;
-    const schedule = () => { clearTimeout(t); t = setTimeout(apply, 120); };
+    // Chạy ở khung hình kế tiếp (throttle, không debounce): trang Google thay đổi DOM liên tục
+    // lúc tải, debounce cũ phải chờ trang "yên" 2-3 giây mới chạy.
+    let queued = false;
+    const schedule = () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; if (document.body) apply(); });
+    };
+    // Theo dõi từ document-start để bắt hàng tab ngay khi nó vừa xuất hiện
+    new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+
     function start() {
         addStyle();
         apply();
-        new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
         // Xoay màn hình / đổi cỡ cửa sổ: căn giữa lại
         window.addEventListener('resize', () => {
             if (lastRow) centerRow(lastRow, lastVisible, lastToolsBox);
