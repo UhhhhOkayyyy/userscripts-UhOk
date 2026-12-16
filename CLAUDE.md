@@ -13,7 +13,7 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 | `scripts/facebook-emoji-sticker-preloader.user.js` | facebook.com, messenger.com | Opens the emoji/sticker panels once to preload icons |
 | `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app |
 | `scripts/default-media-volume.user.js` | all sites | Sets the default media volume to 10% |
-| `scripts/google-search-tabs.user.js` | google.com/search (also Tampermonkey on Firefox Android) | Keeps only All, Images, AI Mode, Tools tabs; centers them; tapping Tools also toggles a row of links to the hidden tabs (Shopping, Videos, Short videos, News, …) |
+| `scripts/google-search-tabs.user.js` | google.com/search (also Tampermonkey on Firefox Android) | Keeps only All, Images, AI Mode, Tools tabs; All + Images centered, AI Mode + Tools at the right end (one centered group on narrow screens); tapping Tools also toggles a row of links to the hidden tabs (Shopping, Videos, Short videos, News, …) |
 | `scripts/google-storage-nag-hider.user.js` | drive.google.com, mail.google.com | Hides storage warnings and Google One upgrade prompts (VI + EN) unless usage is >= 94%; Drive opens "My Drive" instead of Home |
 | `scripts/sharepoint-newtab-redirect.user.js` | *.sharepoint.com | When the browser auto-opens the company SharePoint page (Intune startup/new tab), redirects to about:blank or Google Translate |
 
@@ -42,7 +42,7 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 - `[B]` `HIDDEN_TABS`: links shown under Tools (built from the current `q`; add/remove tabs here).
 - `PRE_HIDE`: CSS-only pre-hide at document-start (`[role=list] > [role=listitem]:has(a[href*="udm=28"]…)`), so unwanted tabs never flash. Add a tab's `udm`/path here to hide it before JS runs.
 - `css`: hiding, panel style (absolute, appended to `body`, centered on screen with `left: 50%` + `translateX(-50%)`).
-- `[C]` `centerRow(row, visible, toolsBox)`: shifts the tab row and the Tools block by the same `left` so they stay side by side and the group sits at the page center. `toolsBoxOf()`: outer Tools block that does not contain the row. Re-run on `resize`. `placePanel()`: puts the panel just below the row.
+- `[C]` `layoutRow(row, visible, toolsBox)`: All + Images centered on the page, AI Mode + Tools pushed to the right end of the bar (`[role=navigation]` right edge - 24px). Each item is moved with `position: relative; left`. If the two groups would overlap (narrow/mobile screens), falls back to one centered group. `isRightItem()` / `RIGHT_RE` decide which items go right. `toolsBoxOf()`: outer Tools block that does not contain the row. Re-run on `resize`. `placePanel()`: puts the panel just below the row.
 - `buildPanel()`: creates the panel once and closes it on outside click.
 - `findTabRow()`: finds the tab row as the first ancestor of a tab link (`udm`/`tbm`) holding >= 2 tab names; works when Images or another tab is the selected one. Fix here if Google changes its markup.
 - `classify(item)`: keep/hide decision per tab. `findTools(row)`: locates the Tools button up to 4 levels above the row (adds one if missing).

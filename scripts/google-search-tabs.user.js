@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Search: gọn tab (All, Images, AI Mode, Tools)
 // @namespace    GoogleSearchTabs
-// @version      1.3.0
+// @version      1.4.0
 // @description  Chỉ giữ tab Tất cả, Hình ảnh, Chế độ AI, Công cụ; các tab khác (Mua sắm, Video, Video ngắn, Tin tức…) chuyển vào nút trong Công cụ. Gom các tab lại và căn giữa. Chạy được trên Tampermonkey Firefox Android.
 // @match        https://www.google.com/search*
 // @match        https://www.google.com.vn/search*
@@ -155,28 +155,53 @@
         panel.style.top = (r.bottom + window.scrollY + 6) + 'px';
     }
 
-    // ===== [C] CĂN GIỮA HÀNG TAB THEO CHIỀU NGANG CỦA CẢ TRANG =====
-    // Google đặt hàng tab theo cột kết quả (lệch trái), nên dời cả hàng bằng `left`
-    // sao cho tâm các tab đang hiện trùng tâm màn hình.
-    // Dời hàng tab + khối Công cụ CÙNG một khoảng để chúng vẫn nằm cạnh nhau,
-    // và cả cụm (tab đầu .. Công cụ) nằm giữa màn hình.
-    function centerRow(row, visible, toolsBox) {
+    // ===== [C] BỐ CỤC: All + Images Ở GIỮA, AI Mode + Công cụ SÁT MÉP PHẢI =====
+    // Dời từng mục bằng `position: relative; left` (không đổi thứ tự DOM của Google).
+    // Màn hình hẹp (điện thoại) không đủ chỗ -> gom tất cả lại và căn giữa như cũ.
+    const RIGHT_RE = /^(ai mode|chế độ ai|tools|công cụ)$/i;
+    const shift = (el, dx) => {
+        el.style.setProperty('position', 'relative', 'important');
+        el.style.setProperty('left', dx + 'px', 'important');
+    };
+    const span = els => {
+        const rs = els.map(e => e.getBoundingClientRect()).filter(r => r.width);
+        return rs.length ? { left: Math.min(...rs.map(r => r.left)), right: Math.max(...rs.map(r => r.right)) } : null;
+    };
+    function isRightItem(el) {
+        if (RIGHT_RE.test(txt(el))) return true;
+        const a = el.matches('a') ? el : el.querySelector('a[href]');
+        const p = a && paramsOf(a);
+        return !!(p && p.get('udm') === '50');
+    }
+    function layoutRow(row, visible, toolsBox) {
         if (!visible.length) return;
-        const parts = [row, toolsBox].filter(Boolean);
-        parts.forEach(el => el.style.setProperty('left', '0px', 'important'));
-        const rects = visible.concat(toolsBox ? [toolsBox] : []).map(e => e.getBoundingClientRect()).filter(r => r.width);
-        if (!rects.length) return;
-        const left = Math.min(...rects.map(r => r.left));
-        const right = Math.max(...rects.map(r => r.right));
+        const all = [row, toolsBox, ...visible].filter(Boolean);
+        all.forEach(el => el.style.setProperty('left', '0px', 'important'));   // đo ở vị trí gốc
+
+        const rightEls = visible.filter(isRightItem).concat(toolsBox ? [toolsBox] : []);
+        const midEls = visible.filter(el => !isRightItem(el));
         const vw = document.documentElement.clientWidth;
-        let dx = Math.round(vw / 2 - (left + right) / 2);
-        // Không đẩy tab nào ra khỏi màn hình
-        dx = Math.max(dx, 8 - left);
-        dx = Math.min(dx, vw - 8 - right);
-        parts.forEach(el => {
-            el.style.setProperty('position', 'relative', 'important');
-            el.style.setProperty('left', dx + 'px', 'important');
-        });
+        const nav = row.closest('[role="navigation"]');
+        const barRight = Math.min(vw, nav ? nav.getBoundingClientRect().right : vw) - 24;
+
+        const mid = span(midEls), right = span(rightEls);
+        if (mid && right) {
+            const dxMid = Math.round(vw / 2 - (mid.left + mid.right) / 2);
+            const dxRight = Math.round(barRight - right.right);
+            // Đủ chỗ (cách nhau >= 32px) thì chia 2 cụm; không thì rơi xuống kiểu gom giữa
+            if (mid.right + dxMid + 32 <= right.left + dxRight && mid.left + dxMid >= 8) {
+                midEls.forEach(el => shift(el, dxMid));
+                rightEls.forEach(el => shift(el, dxRight));
+                return;
+            }
+        }
+        // Gom tất cả và căn giữa
+        const g = span(visible.concat(toolsBox ? [toolsBox] : []));
+        if (!g) return;
+        let dx = Math.round(vw / 2 - (g.left + g.right) / 2);
+        dx = Math.max(dx, 8 - g.left);
+        dx = Math.min(dx, vw - 8 - g.right);
+        [row, toolsBox].filter(Boolean).forEach(el => shift(el, dx));
     }
 
     function findTools(row) {
@@ -243,7 +268,7 @@
             });
 
             const toolsBox = toolsBoxOf(tools, row);
-            centerRow(row, visible, toolsBox);
+            layoutRow(row, visible, toolsBox);
             lastRow = row; lastVisible = visible; lastToolsBox = toolsBox; lastTools = tools;
         } finally {
             busy = false;
@@ -266,7 +291,7 @@
         apply();
         // Xoay màn hình / đổi cỡ cửa sổ: căn giữa lại
         window.addEventListener('resize', () => {
-            if (lastRow) centerRow(lastRow, lastVisible, lastToolsBox);
+            if (lastRow) layoutRow(lastRow, lastVisible, lastToolsBox);
             const panel = document.getElementById(PANEL_ID);
             if (panel && lastRow) placePanel(panel, lastRow);
         });
