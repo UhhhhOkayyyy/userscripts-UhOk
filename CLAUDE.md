@@ -9,7 +9,7 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 |---|---|---|
 | `scripts/zalo-web-plus.user.js` | chat.zalo.me | Hides banners; orange blinking unread rows; per-person hiding of media/avatar; message translation; hide people from the list; themes |
 | `scripts/google-chat-plus.user.js` | chat.google.com | Yellow blinking unread conversations; hover preview of the last message; theme button |
-| `scripts/messenger-cleaner.user.js` | facebook.com, messenger.com | Hides payment promo banners (Zalopay etc.) and the pinned-message bar |
+| `scripts/messenger-cleaner.user.js` | facebook.com, messenger.com | Hides payment promo banners (Zalopay etc.), the pinned-message bar and the Communities tab; per-chat blur of images/avatars (🐵/🙈 button in the chat header, list in the Tampermonkey menu); 👁/🙈 button on each image to show/hide it individually |
 | `scripts/facebook-emoji-sticker-preloader.user.js` | facebook.com, messenger.com | Opens the emoji/sticker panels once to preload icons |
 | `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app |
 | `scripts/default-media-volume.user.js` | all sites | Sets the default media volume to 10% |
