@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Search: gọn tab (All, Images, AI Mode, Tools)
 // @namespace    GoogleSearchTabs
-// @version      1.0.0
+// @version      1.1.0
 // @description  Chỉ giữ tab Tất cả, Hình ảnh, Chế độ AI, Công cụ; các tab khác (Mua sắm, Video, Video ngắn, Tin tức…) chuyển vào nút trong Công cụ. Gom các tab lại và căn giữa. Chạy được trên Tampermonkey Firefox Android.
 // @match        https://www.google.com/search*
 // @match        https://www.google.com.vn/search*
@@ -45,16 +45,23 @@
         [${MARK}="row"] { justify-content: center !important; }
         [${MARK}="row"] > [${MARK}="first"] { margin-inline-start: auto !important; }
         [${MARK}="row"] > [${MARK}="last"]  { margin-inline-end: auto !important; }
+        /* Panel tab ẩn: nổi trên trang, căn giữa màn hình, xếp hàng ngang (tự xuống dòng) */
         #${PANEL_ID} {
-            display: none; flex-wrap: wrap; justify-content: center; gap: 8px;
-            padding: 8px 12px; margin: 4px auto 8px; max-width: 700px;
+            display: none; position: absolute; z-index: 2147483000;
+            left: 50%; transform: translateX(-50%);
+            flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px;
+            box-sizing: border-box; width: max-content; max-width: min(92vw, 720px);
+            padding: 10px 12px; border-radius: 16px;
+            background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.18);
         }
+        [${MARK}="row"] { position: relative !important; }
         #${PANEL_ID}.open { display: flex; }
         #${PANEL_ID} a {
             padding: 6px 12px; border-radius: 16px; text-decoration: none; font-size: 14px;
             border: 1px solid #dadce0; color: #1f1f1f; background: #fff; white-space: nowrap;
         }
         @media (prefers-color-scheme: dark) {
+            #${PANEL_ID} { background: #202124; box-shadow: 0 4px 16px rgba(0,0,0,.6); }
             #${PANEL_ID} a { border-color: #5f6368; color: #e8eaed; background: #303134; }
         }
     `;
@@ -120,10 +127,39 @@
             }
             panel.appendChild(a);
         }
-        // Đặt ngay dưới khối chứa hàng tab
-        const anchor = row.closest('[role="navigation"]') || row.parentElement || row;
-        anchor.insertAdjacentElement('afterend', panel);
+        // Gắn vào body để không bị khung hẹp/cột dọc của Google bóp méo
+        document.body.appendChild(panel);
+        // Bấm ra ngoài thì đóng
+        document.addEventListener('click', e => {
+            if (!panel.classList.contains('open')) return;
+            if (panel.contains(e.target) || e.target.closest('[data-gst-tools]')) return;
+            panel.classList.remove('open');
+        }, true);
         return panel;
+    }
+
+    // Đặt panel ngay dưới hàng tab (toạ độ theo trang, căn giữa màn hình bằng CSS)
+    function placePanel(panel, row) {
+        const r = row.getBoundingClientRect();
+        panel.style.top = (r.bottom + window.scrollY + 6) + 'px';
+    }
+
+    // ===== [C] CĂN GIỮA HÀNG TAB THEO CHIỀU NGANG CỦA CẢ TRANG =====
+    // Google đặt hàng tab theo cột kết quả (lệch trái), nên dời cả hàng bằng `left`
+    // sao cho tâm các tab đang hiện trùng tâm màn hình.
+    function centerRow(row, visible) {
+        if (!visible.length) return;
+        row.style.setProperty('left', '0px', 'important');
+        const a = visible[0].getBoundingClientRect();
+        const b = visible[visible.length - 1].getBoundingClientRect();
+        if (!a.width && !b.width) return;
+        const mid = (a.left + b.right) / 2;
+        const vw = document.documentElement.clientWidth;
+        let dx = Math.round(vw / 2 - mid);
+        // Không đẩy tab nào ra khỏi màn hình
+        dx = Math.max(dx, 8 - a.left);
+        dx = Math.min(dx, vw - 8 - b.right);
+        row.style.setProperty('left', dx + 'px', 'important');
     }
 
     function findTools(row) {
@@ -133,7 +169,7 @@
             .find(el => TOOLS_RE.test(txt(el)) && el.children.length <= 3) || null;
     }
 
-    let busy = false;
+    let busy = false, lastRow = null, lastVisible = [];
     function apply() {
         if (busy) return;
         busy = true;
@@ -155,6 +191,8 @@
                 visible[0].setAttribute(MARK, 'first');
                 if (visible.length > 1) visible[visible.length - 1].setAttribute(MARK, 'last');
             }
+            centerRow(row, visible);
+            lastRow = row; lastVisible = visible;
 
             const panel = buildPanel(row);
             let tools = findTools(row);
@@ -169,7 +207,7 @@
             if (!tools.hasAttribute('data-gst-tools')) {
                 tools.setAttribute('data-gst-tools', '1');
                 // Bấm Công cụ: vẫn mở bộ lọc của Google + bật/tắt hàng nút tab ẩn
-                tools.addEventListener('click', () => panel.classList.toggle('open'), true);
+                tools.addEventListener('click', () => { placePanel(panel, row); panel.classList.toggle('open'); }, true);
             }
         } finally {
             busy = false;
@@ -182,6 +220,12 @@
         addStyle();
         apply();
         new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+        // Xoay màn hình / đổi cỡ cửa sổ: căn giữa lại
+        window.addEventListener('resize', () => {
+            if (lastRow) centerRow(lastRow, lastVisible);
+            const panel = document.getElementById(PANEL_ID);
+            if (panel && lastRow) placePanel(panel, lastRow);
+        });
     }
     if (document.body) start();
     else document.addEventListener('DOMContentLoaded', start);

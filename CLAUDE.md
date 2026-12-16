@@ -40,7 +40,9 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 ### `google-search-tabs.user.js`
 - `[A]` `KEEP_RE`, `TOOLS_RE`, `KEEP_UDM`: which tabs stay (matched by visible text VI/EN, or `udm` 2 = Images, 50 = AI Mode).
 - `[B]` `HIDDEN_TABS`: links shown under Tools (built from the current `q`; add/remove tabs here).
-- `css`: hiding, centering (`margin-inline: auto` on first/last visible item) and panel style.
+- `css`: hiding, panel style (absolute, appended to `body`, centered on screen with `left: 50%` + `translateX(-50%)`).
+- `[C]` `centerRow(row, visible)`: shifts the whole tab row with `left` so the visible tabs sit at the page center (Google places them in the left results column). Re-run on `resize`. `placePanel()`: puts the panel just below the row.
+- `buildPanel()`: creates the panel once and closes it on outside click.
 - `findTabRow()`: finds the tab row as the parent of the Images link. Fix here if Google changes its markup.
 - `classify(item)`: keep/hide decision per tab. `findTools(row)`: locates the Tools button (adds one if missing).
 - `apply()`: main pass, re-run by a debounced `MutationObserver`.
