@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Messenger Cleaner – ẩn banner Zalopay & thanh tin nhắn ghim
 // @namespace    https://facebook.com/
-// @version      1.3.0
-// @description  Ẩn banner khuyến mãi thanh toán (Zalopay, Claim now...), thanh "tin nhắn đã ghim", tab Communities; ẩn ảnh/avatar theo người/nhóm chọn, nút hiện/ẩn từng ảnh
+// @version      1.4.0
+// @description  Ẩn banner khuyến mãi thanh toán (Zalopay, Claim now...), thanh "tin nhắn đã ghim", tab Communities; ẩn ảnh/avatar/sticker theo người/nhóm chọn (nút ⚙️ cạnh chữ Chats), nút hiện/ẩn từng ảnh
 // @match        https://www.facebook.com/*
 // @match        https://web.facebook.com/*
 // @match        https://www.messenger.com/*
@@ -147,30 +147,38 @@
 
   // :where() giữ độ ưu tiên CSS thấp để luật "hiện riêng ảnh này" thắng được luật làm mờ
   const MEDIA = 'img:where([src*="fbcdn.net"]:not([src*="static.xx"]):not([src*="emoji"]))';
+  const STICKER = '[role="img"]:where([style*="background-image"])';   // sticker = div có ảnh nền
   GM_addStyle(`
     html[data-mp-hide-cur] [data-mp-pane] ${MEDIA},
     html[data-mp-hide-cur] [data-mp-pane] video,
     html[data-mp-hide-cur] [data-mp-pane] svg image,
+    html[data-mp-hide-cur] [data-mp-pane] ${STICKER},
+    html[data-mp-hide-cur] [data-mp-pane] img:where([src*="giphy"], [src*="tenor"], [src*="external"]),
+    [data-mp-pane] [data-mp-img="hide"] ${STICKER},
     [data-mp-row] ${MEDIA}, [data-mp-row] svg image,
     [data-mp-pane] [data-mp-img="hide"] ${MEDIA},
     [data-mp-pane] [data-mp-img="hide"] video { filter: blur(22px) !important; }
     html[data-mp-hide-cur] [data-mp-pane] [data-mp-img="show"] img,
-    html[data-mp-hide-cur] [data-mp-pane] [data-mp-img="show"] video { filter: none !important; }
+    html[data-mp-hide-cur] [data-mp-pane] [data-mp-img="show"] video,
+    html[data-mp-hide-cur] [data-mp-pane] [data-mp-img="show"] [role="img"] { filter: none !important; }
     [data-mp-wrap] { position: relative !important; }
     .mp-eye { position: absolute; top: 6px; left: 6px; z-index: 5; width: 26px; height: 26px; border: 0;
       border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 14px; line-height: 26px;
       text-align: center; cursor: pointer; padding: 0; opacity: .75; }
     .mp-eye:hover { opacity: 1; }
     .mp-toggle { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent;
-      font-size: 18px; cursor: pointer; flex: 0 0 auto; }
+      font-size: 18px; cursor: pointer; flex: 0 0 auto; margin-left: 6px; }
+    [data-mp-title] { display: flex !important; align-items: center; }
     .mp-toggle:hover { background: rgba(127,127,127,.2); }
-    #mp-panel { position: fixed; top: 70px; right: 20px; z-index: 99999; width: 320px; max-height: 70vh; overflow: auto;
+    #mp-panel { position: fixed; top: 70px; left: 20px; z-index: 99999; width: 320px; max-height: 70vh; overflow: auto;
       background: #242526; color: #e4e6eb; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.5);
       font: 14px/1.4 system-ui, sans-serif; padding: 12px; }
     #mp-panel .mp-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid #3a3b3c; }
     #mp-panel .mp-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #mp-panel button { border: 0; border-radius: 6px; padding: 4px 8px; cursor: pointer; background: #3a3b3c; color: #e4e6eb; }
     #mp-panel button.mp-del { background: #5c1f2a; }
+    #mp-panel button.mp-on { background: #2d5a3a; }
+    #mp-panel h4 { margin: 12px 0 4px; font-size: 13px; opacity: .7; font-weight: 600; }
   `);
 
   // ID chat hiện tại từ URL: /messages/t/ID, /messages/e2ee/t/ID, messenger.com/t/ID
@@ -202,24 +210,23 @@
     set('hiddenChats', hiddenChats); beep(); applyMedia();
   }
 
-  // Nút 🙈 ở header chat, đặt cạnh nút ⓘ thông tin
-  function headerButton(pane) {
-    let btn = pane.querySelector('.mp-toggle');
-    if (!btn) {
-      const info = [...pane.querySelectorAll('[aria-label]')]
-        .find(b => /conversation (information|settings)|chat (info|settings)|thông tin/i.test(b.getAttribute('aria-label')) && visible(b));
-      if (!info) return;
-      let w = info;   // leo lên tới phần tử nằm trong hàng nút (cha có ≥ 2 con)
-      while (w.parentElement && w.parentElement.children.length < 2 && pane.contains(w.parentElement)) w = w.parentElement;
-      btn = document.createElement('button');
-      btn.className = 'mp-toggle';
-      btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); toggleChat(); });
-      w.parentElement.insertBefore(btn, w);
-    }
-    const on = !!hiddenChats[curThread()];
-    const txt = on ? '🙈' : '🐵';
-    if (btn.textContent !== txt) btn.textContent = txt;   // chỉ đổi khi khác, tránh vòng lặp MutationObserver
-    btn.title = on ? 'Đang ẩn ảnh/avatar chat này – bấm để hiện' : 'Bấm để ẩn ảnh/avatar chat này';
+  // Nút ⚙️ cài đặt đặt cạnh tiêu đề "Chats" ở góc trái trên cùng
+  function settingsButton() {
+    if (document.querySelector('.mp-toggle')) return;
+    const h1 = [...document.querySelectorAll('h1')].find(h => /^(chats|đoạn chat)$/i.test(h.textContent.trim()) && visible(h));
+    if (!h1) return;
+    const box = h1.parentElement && h1.parentElement.parentElement;   // div bọc <span><h1>
+    if (!box) return;
+    box.setAttribute('data-mp-title', '');
+    const btn = document.createElement('button');
+    btn.className = 'mp-toggle';
+    btn.textContent = '⚙️';
+    btn.title = 'Messenger Cleaner – cài đặt';
+    btn.addEventListener('click', e => {
+      e.preventDefault(); e.stopPropagation();
+      document.getElementById('mp-panel') ? document.getElementById('mp-panel').remove() : openPanel();
+    });
+    box.appendChild(btn);
   }
 
   // Nút 👁/🙈 trên từng ảnh/video trong chat
@@ -228,10 +235,12 @@
       ...[...pane.querySelectorAll('a[href*="/messenger_media"]')].map(a => ({ el: a, id: (a.href.match(/attachment_id=(\d+)/) || [])[1] })),
       ...[...pane.querySelectorAll('[role="log"] video')].filter(v => !v.closest('a[href*="/messenger_media"]'))
         .map(v => ({ el: v, id: 'v:' + ((v.currentSrc || v.src || '').split('?')[0].split('/').pop()) })),
+      ...[...pane.querySelectorAll(`[role="log"] ${STICKER}`)].filter(d => !d.closest('a[href*="/messenger_media"]'))
+        .map(d => ({ el: d, id: 's:' + ((d.style.backgroundImage.match(/\/([^/?"]+)\?/) || [])[1] || '') })),
     ];
     for (const { el, id } of items) {
       const wrap = el.parentElement;
-      if (!wrap || !id) continue;
+      if (!wrap || !id || /:$/.test(id)) continue;
       wrap.setAttribute('data-mp-wrap', '');
       const state = imgOverride[id] || (chatHidden ? 'hide' : 'show');
       if (imgOverride[id]) wrap.setAttribute('data-mp-img', imgOverride[id]); else wrap.removeAttribute('data-mp-img');
@@ -256,6 +265,7 @@
   }
 
   function applyMedia() {
+    settingsButton();
     const id = curThread();
     const chatHidden = !!(id && hiddenChats[id]);
     if (chatHidden && hiddenChats[id] === id) { hiddenChats[id] = curName(); set('hiddenChats', hiddenChats); } // bổ sung tên
@@ -268,34 +278,60 @@
     if (!pane) return;
     document.querySelectorAll('[data-mp-pane]').forEach(p => p !== pane && p.removeAttribute('data-mp-pane'));
     pane.setAttribute('data-mp-pane', '');
-    headerButton(pane);
     imageButtons(pane, chatHidden);
   }
 
-  // Bảng quản lý danh sách chat đang ẩn ảnh (xoá cần xác nhận)
+  // Bảng cài đặt (mở bằng nút ⚙️ cạnh "Chats"): chat đang mở, công tắc, danh sách chat ẩn (xoá cần xác nhận)
   function openPanel() {
     document.getElementById('mp-panel')?.remove();
     const p = document.createElement('div');
     p.id = 'mp-panel';
+    const btn = document.querySelector('.mp-toggle');
+    if (btn) { const r = btn.getBoundingClientRect(); p.style.top = (r.bottom + 8) + 'px'; p.style.left = Math.max(8, r.left - 20) + 'px'; }
+    p.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">
+        <b>⚙️ Messenger Cleaner</b><button data-x>✕</button></div>`;
+    const add = (html, fn) => {
+      const row = document.createElement('div'); row.className = 'mp-row'; row.innerHTML = html;
+      if (fn) row.querySelector('button').addEventListener('click', fn);
+      p.appendChild(row); return row;
+    };
+    const head = t => { const h = document.createElement('h4'); h.textContent = t; p.appendChild(h); };
+
+    head('Chat đang mở');
+    const id = curThread();
+    if (id) {
+      const on = !!hiddenChats[id];
+      const r = add(`<span></span><button class="${on ? 'mp-on' : ''}">${on ? '🙈 Đang ẩn ảnh' : '🐵 Ẩn ảnh/sticker'}</button>`,
+        () => { toggleChat(); openPanel(); });
+      r.querySelector('span').textContent = curName();
+    } else add('<span style="opacity:.7">Chưa mở cuộc trò chuyện nào</span>');
+
+    head('Tuỳ chọn');
+    const sw = (label, key, store, after) => add(`<span>${label}</span><button class="${opt[key] ? 'mp-on' : ''}">${opt[key] ? 'BẬT' : 'TẮT'}</button>`,
+      () => { opt[key] = !opt[key]; set(store, opt[key]); after(); beep(); openPanel(); });
+    sw('💳 Ẩn banner Zalopay', 'promo', 'hidePromo', () => opt.promo ? scan() : unhide('promo'));
+    sw('📌 Ẩn thanh tin ghim', 'pin', 'hidePin', () => document.documentElement.classList.toggle('mc-show-pin', !opt.pin));
+    sw('👥 Ẩn tab Communities', 'communities', 'hideCommunities', () => opt.communities ? hideCommunities() : unhide('communities'));
+
     const ids = Object.keys(hiddenChats);
-    p.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <b>🙈 Chat đang ẩn ảnh/avatar (${ids.length})</b><button data-x>✕</button></div>` +
-      (ids.length ? '' : '<div style="opacity:.7">Chưa có chat nào. Mở chat rồi bấm 🐵 ở header.</div>');
-    for (const id of ids) {
-      const row = document.createElement('div');
-      row.className = 'mp-row';
-      row.innerHTML = `<span></span><button class="mp-del">Bỏ ẩn</button>`;
-      row.querySelector('span').textContent = hiddenChats[id];
-      row.querySelector('span').title = id;
-      row.querySelector('.mp-del').addEventListener('click', () => {
-        if (!confirm(`Bỏ "${hiddenChats[id]}" khỏi danh sách ẩn ảnh?`)) return;
-        delete hiddenChats[id]; set('hiddenChats', hiddenChats); beep(); applyMedia(); openPanel();
+    head(`Chat đang ẩn ảnh/avatar/sticker (${ids.length})`);
+    if (!ids.length) add('<span style="opacity:.7">Chưa có chat nào</span>');
+    for (const cid of ids) {
+      const row = add(`<span></span><button class="mp-del">Bỏ ẩn</button>`, () => {
+        if (!confirm(`Bỏ "${hiddenChats[cid]}" khỏi danh sách ẩn ảnh?`)) return;
+        delete hiddenChats[cid]; set('hiddenChats', hiddenChats); beep(); applyMedia(); openPanel();
       });
-      p.appendChild(row);
+      row.querySelector('span').textContent = hiddenChats[cid];
+      row.querySelector('span').title = cid;
     }
     p.querySelector('[data-x]').addEventListener('click', () => p.remove());
     document.body.appendChild(p);
   }
+  // Bấm ra ngoài bảng thì đóng
+  document.addEventListener('click', e => {
+    const p = document.getElementById('mp-panel');
+    if (p && !p.contains(e.target) && !e.target.closest('.mp-toggle')) p.remove();
+  }, true);
 
   /* ============================================================
    * 3c) ẨN TAB "Communities" Ở CỘT TRÁI (All / Unread / Groups / Communities)
@@ -344,7 +380,7 @@
     alert(`Ẩn tab Communities: ${opt.communities ? 'BẬT' : 'TẮT'}`);
   });
   GM_registerMenuCommand('🙈 Ẩn/hiện ảnh + avatar của chat đang mở', toggleChat);
-  GM_registerMenuCommand('📋 Danh sách chat đang ẩn ảnh', openPanel);
+  GM_registerMenuCommand('⚙️ Mở bảng cài đặt', openPanel);
 
   // 🔎 Xuất thông tin để gửi Claude (chỉ tên nhãn nút & kích thước, KHÔNG có nội dung tin nhắn)
   GM_registerMenuCommand('🔎 Xuất thông tin để gửi Claude (xem Console)', () => {
@@ -368,5 +404,5 @@
   });
 
   console.info('[Messenger Cleaner] đã chạy ✅', opt);
-  document.documentElement.setAttribute('data-mc-loaded', '1.3.0'); // dấu hiệu script đã chạy
+  document.documentElement.setAttribute('data-mc-loaded', '1.4.0'); // dấu hiệu script đã chạy
 })();
