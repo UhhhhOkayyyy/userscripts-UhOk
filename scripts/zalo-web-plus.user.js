@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Zalo Web+ (Cảnh)
 // @namespace    canh.zalo.plus
-// @version      2.0.1
+// @version      2.1.0
 // @description  Ẩn banner, tin chưa đọc tô cam + nhấp nháy + số đỏ, ẩn ảnh/video/avatar theo người (chat 1-1), dịch tin nhắn, ẩn người khỏi danh sách, theme, trang chủ
 // @match        https://chat.zalo.me/*
 // @run-at       document-start
@@ -14,7 +14,7 @@
   'use strict';
 
   /* ---------- lưu trữ (localStorage của chat.zalo.me) ---------- */
-  const K = { people: 'zp:people', known: 'zp:known', themes: 'zp:themes', cur: 'zp:theme', hoverTr: 'zp:hoverTr', trFrom: 'zp:trFrom', trTo: 'zp:trTo' };
+  const K = { people: 'zp:people', known: 'zp:known', themes: 'zp:themes', cur: 'zp:theme', hoverTr: 'zp:hoverTr', trFrom: 'zp:trFrom', trTo: 'zp:trTo', sideW: 'zp:sideW', img1: 'zp:img1' };
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   // people[id] = { n: tên, blur: bool, ava: bool (ẩn avatar), hide: bool (ẩn khỏi danh sách) }
@@ -133,6 +133,14 @@
 .reminder-msg-info-text,.reminder-msg-info-text *{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;-webkit-line-clamp:unset!important;display:inline!important;font-size:14px!important;line-height:1.5!important}
 .reminder-msg-info-text .message-info_highlight{font-weight:800!important}
 .message-info:has(.reminder-msg-info-text) .group-poll-info-msg-info-link{color:#B45309!important;font-weight:700}
+/* thanh kéo đổi độ rộng cột trái */
+#zp-split{position:fixed;z-index:60;width:7px;cursor:col-resize;background:transparent;transition:background .15s}
+#zp-split:hover,#zp-split.on{background:color-mix(in srgb,var(--zp-ac,#3A9AE6) 60%,transparent)}
+/* nút 👁/🙈 trên từng ảnh + ẩn/hiện riêng 1 ảnh (mạnh hơn luật ẩn theo người) */
+.zp-eye{position:absolute;top:6px;left:6px;z-index:5;width:28px;height:28px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:28px;cursor:pointer;opacity:.75;filter:none!important}
+.zp-eye:hover{opacity:1}
+#messageViewScroll#messageViewScroll#messageViewScroll#messageViewScroll .zp-show1,#messageViewScroll#messageViewScroll#messageViewScroll#messageViewScroll .zp-show1 :not(.zp-eye){filter:none!important}
+#messageViewScroll#messageViewScroll#messageViewScroll#messageViewScroll .zp-hide1 :is(img,video,canvas,[style*="background-image"]){filter:blur(22px)!important}
 /* nút Hide/Show photos */
 #zp-hbtns{display:inline-flex;gap:6px;align-items:center;margin-left:10px;flex-wrap:nowrap}
 #zp-hbtns select{border:0;border-radius:8px;padding:2px 4px;font:600 12px system-ui;background:rgba(127,127,127,.2);color:inherit}
@@ -238,6 +246,8 @@
     headerButtons(cur, cp, shown);
     badge();
     fillReminders();
+    imageButtons();
+    if (!dragging) placeSplitter();
     if (trAll.has(cur)) translateAll();
     homeRender();
   }
@@ -297,7 +307,7 @@
     const ids = Object.keys(people).filter(id => (people[id].blur || people[id].ava) && !revealed.has(id));   // Hide photos = ảnh + avatar cùng lúc
     avaStyle.textContent = ids.map(id => {
       const u = CSS.escape(id), open = `body:has(#ava_chat_box_view .zavatar-single img[data-ava-uid="${u}"])`;   // chỉ khi đang mở chat 1-1 với người đó (nhóm: không ẩn)
-      return `${open} #messageViewScroll :is(${MEDIA}):not([data-component="photo-sticker"] *){filter:blur(22px)!important}
+      return `${open} #messageViewScroll :is(${MEDIA}):not([data-component="photo-sticker"] *) :is(img,video,canvas,[style*="background-image"]),${open} #messageViewScroll video{filter:blur(22px)!important}
 ${open} #messageViewScroll .zavatar img,${open} #header .zavatar img{visibility:hidden!important}
 ${open} #messageViewScroll .zavatar,${open} #header .zavatar{background:#888!important}
 .msg-item[anim-data-id="${u}"] .conv-item__avatar img{visibility:hidden!important}`;
@@ -678,10 +688,83 @@ ${open} #messageViewScroll .zavatar,${open} #header .zavatar{background:#888!imp
     if (homeOn && e.target.closest?.('.msg-item')) { homeOn = false; $('#zp-home')?.remove(); }
   }, true);
 
-  document.addEventListener('dblclick', e => { const p = $('.zp-panel'); if (p && !p.contains(e.target)) p.remove(); }, true);
+  // bấm 1 lần ra ngoài bảng ⚙️ / 🎨 → đóng bảng (nút mở bảng vẫn mở được bảng khác)
+  document.addEventListener('click', e => { const p = $('.zp-panel'); if (p && !p.contains(e.target) && !e.target.closest?.('.zp-tab')) p.remove(); }, true);
+
+  /* ---------- link trong tin nhắn / reminder: Zalo không mở → tự mở tab mới ----------
+     Zalo để link ở data-content (không có href) và chặn click; ta mở bằng window.open → tab mới của trình duyệt đang dùng. */
+  const linkOf = el => {
+    const a = el.closest?.('a.text-is-link,[data-z-element-type="link"],a[href^="http"],.link-message,.reminder-msg-info-text a,.message-info a');
+    if (!a || !a.closest('#messageViewScroll,.message-info,#chatViewContainer')) return null;
+    const u = a.getAttribute('data-content') || a.getAttribute('href') || a.querySelector?.('[data-content^="http"]')?.getAttribute('data-content') || '';
+    return /^(https?:|mailto:|tel:)/i.test(u) ? u : null;
+  };
+  document.addEventListener('click', e => {
+    if (e.button !== 0) return;
+    const u = linkOf(e.target); if (!u) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    if (/^https?:/i.test(u)) window.open(u, '_blank', 'noopener,noreferrer'); else location.href = u;   // mailto/tel → ứng dụng mặc định của máy
+  }, true);
+
+  /* ---------- thanh ngăn giữa danh sách và khung chat: kéo để rộng / hẹp ---------- */
+  const splitStyle = document.createElement('style'); splitStyle.id = 'zp-split-css';
+  const sideW = () => Math.max(220, Math.min(innerWidth * 0.7, +load(K.sideW, 0) || 0));
+  function applySideW() {
+    const w = +load(K.sideW, 0);
+    splitStyle.textContent = w ? `#sidebarNav{width:auto!important;max-width:none!important;flex:0 0 auto!important}
+#sidebarNav>.flx-cell{width:${sideW()}px!important;min-width:${sideW()}px!important;max-width:${sideW()}px!important;flex:0 0 ${sideW()}px!important}` : '';
+  }
+  let splitter, dragging = false;
+  function placeSplitter() {
+    const cell = $('#sidebarNav > .flx-cell'); if (!cell) return;
+    if (!splitter) {
+      splitter = document.createElement('div'); splitter.id = 'zp-split'; splitter.title = 'Kéo để đổi độ rộng danh sách · bấm đúp để về mặc định';
+      splitter.addEventListener('mousedown', e => {
+        e.preventDefault(); dragging = true; splitter.classList.add('on'); document.body.style.cursor = 'col-resize';
+        const left = $('#sidebarNav > .flx-cell').getBoundingClientRect().left;
+        const move = ev => { save(K.sideW, Math.round(ev.clientX - left)); applySideW(); placeSplitter(); };
+        const up = () => { dragging = false; splitter.classList.remove('on'); document.body.style.cursor = ''; removeEventListener('mousemove', move); removeEventListener('mouseup', up); ding(); };
+        addEventListener('mousemove', move); addEventListener('mouseup', up);
+      });
+      splitter.addEventListener('dblclick', () => { save(K.sideW, 0); applySideW(); setTimeout(placeSplitter, 50); ding(); });
+      document.body.appendChild(splitter);
+    }
+    const r = cell.getBoundingClientRect();
+    splitter.style.left = (r.right - 3) + 'px'; splitter.style.top = r.top + 'px'; splitter.style.height = r.height + 'px';
+  }
+  addEventListener('resize', () => { applySideW(); placeSplitter(); });
+
+  /* ---------- nút 👁/🙈 trên từng ảnh: hiện / ẩn riêng ảnh đó (nhớ theo tin nhắn) ---------- */
+  let img1 = load(K.img1, {});                               // data-qid → 'show' | 'hide'
+  const ONE = '[id^="image-mCntr_"],[id^="video-mCntr_"],[id^="gif-mCntr_"]';
+  function imageButtons() {
+    for (const m of $$('#messageViewScroll ' + ONE)) {
+      const key = m.getAttribute('data-qid') || m.id, st = img1[key];
+      const media = $('img,video,canvas', m), blurredByPerson = !m.classList.contains('zp-show1') && !!media && getComputedStyle(media).filter.includes('blur');   // đang bị ẩn theo người
+      m.classList.toggle('zp-show1', st === 'show');
+      m.classList.toggle('zp-hide1', st === 'hide');
+      let b = $(':scope > .zp-eye', m);
+      if (!b) {
+        if (getComputedStyle(m).position === 'static') m.style.position = 'relative';
+        b = document.createElement('button'); b.className = 'zp-eye';
+        b.addEventListener('click', e => {
+          e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+          const k = m.getAttribute('data-qid') || m.id;
+          const md = $('img,video,canvas', m), hiddenNow = !!md && getComputedStyle(md).filter.includes('blur');
+          img1[k] = hiddenNow ? 'show' : 'hide';
+          const ks = Object.keys(img1); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(x => delete img1[x]);   // giữ 3000 ảnh gần nhất
+          save(K.img1, img1); imageButtons(); ding();
+        }, true);
+        m.appendChild(b);
+      }
+      const hidden = st === 'hide' || (st !== 'show' && blurredByPerson);   // trạng thái hiện tại của ảnh
+      const t = hidden ? '👁' : '🙈'; if (b.textContent !== t) { b.textContent = t; b.title = hidden ? 'Hiện ảnh này' : 'Ẩn ảnh này'; }
+    }
+  }
 
   /* ---------- khởi động + theo dõi thay đổi ---------- */
-  (document.head || document.documentElement).append(css, themeStyle, avaStyle);   // ngay từ đầu → ảnh của người đã chọn không kịp hiện
+  (document.head || document.documentElement).append(css, themeStyle, avaStyle, splitStyle);
+  applySideW();   // ngay từ đầu → ảnh của người đã chọn không kịp hiện
   applyTheme(load(K.cur, ''));
   refreshMediaCSS();
   function start() {
