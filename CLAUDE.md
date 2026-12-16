@@ -38,6 +38,7 @@ Jump straight to the function you need instead of reading whole files. Search by
 New scripts mark sections with `// ===== [A] ... =====` comments.
 
 ### `google-search-tabs.user.js`
+- **Firefox Android:** header uses `@sandbox DOM` + `@grant GM_addStyle`/`GM_info` (never `@grant none`). With `@grant none`, Tampermonkey on Firefox injects into the page and Google's CSP blocks it, so nothing runs. `addStyle()` prefers `GM_addStyle`. `@include` regex covers every Google ccTLD.
 - `[A]` `TAB_NAME_RE` (all Google tab names, used to locate the row on every vertical: All, Images, Videos…), `SAVES_RE` (Images page "Saves" button, hidden), `KEEP_RE`, `TOOLS_RE`, `KEEP_UDM`: which tabs stay (matched by visible text VI/EN, or `udm` 2 = Images, 50 = AI Mode).
 - `[B]` `HIDDEN_TABS`: links shown under Tools (built from the current `q`; add/remove tabs here).
 - `PRE_HIDE`: CSS-only pre-hide at document-start (`[role=list] > [role=listitem]:has(a[href*="udm=28"]…)`), so unwanted tabs never flash. Add a tab's `udm`/path here to hide it before JS runs.

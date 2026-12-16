@@ -1,13 +1,16 @@
 // ==UserScript==
 // @name         Google Search: gọn tab (All, Images, AI Mode, Tools)
 // @namespace    GoogleSearchTabs
-// @version      1.4.2
+// @version      1.4.3
 // @description  Chỉ giữ tab Tất cả, Hình ảnh, Chế độ AI, Công cụ; các tab khác (Mua sắm, Video, Video ngắn, Tin tức…) chuyển vào nút trong Công cụ. Gom các tab lại và căn giữa. Chạy được trên Tampermonkey Firefox Android.
 // @match        https://www.google.com/search*
 // @match        https://www.google.com.vn/search*
 // @match        https://google.com/search*
+// @include      /^https:\/\/(www\.)?google\.[a-z.]{2,7}\/search/
 // @run-at       document-start
-// @grant        none
+// @sandbox      DOM
+// @grant        GM_addStyle
+// @grant        GM_info
 // @updateURL    https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/google-search-tabs.user.js
 // @downloadURL  https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/google-search-tabs.user.js
 // ==/UserScript==
@@ -73,8 +76,18 @@
             #${PANEL_ID} a { border-color: #5f6368; color: #e8eaed; background: #303134; }
         }
     `;
+    // Firefox: Google có CSP nghiêm ngặt. Với `@grant none`, Tampermonkey trên Firefox phải chèn
+    // script vào trang và bị CSP chặn -> script không chạy. Dùng GM_addStyle + @sandbox DOM để chạy
+    // trong vùng riêng của extension (không bị CSP chặn).
+    let styleDone = false;
     function addStyle() {
-        if (document.getElementById('gst-style')) return;
+        if (styleDone || document.getElementById('gst-style')) return;
+        if (typeof GM_addStyle === 'function') {
+            const el = GM_addStyle(css);
+            if (el && el.id !== undefined) el.id = 'gst-style';
+            styleDone = true;
+            return;
+        }
         const st = document.createElement('style');
         st.id = 'gst-style';
         st.textContent = css;
