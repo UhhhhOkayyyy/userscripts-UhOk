@@ -11,6 +11,9 @@ Scripts update themselves from the `main` branch via `@updateURL`.
 | Facebook Emoji + Sticker Preloader | facebook.com, messenger.com | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/facebook-emoji-sticker-preloader.user.js) |
 | CashFlow: hide Google Apps Script banner | script.google.com/macros | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/cashflow-hide-banner.user.js) |
 | Default media volume 10% | all sites | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/default-media-volume.user.js) |
+| Google Search: only All, Images, AI Mode, Tools tabs, centered (works on Firefox Android) | google.com/search | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/google-search-tabs.user.js) |
+| Google Drive + Gmail: hide storage warnings and upgrade prompts below 94%; Drive opens My Drive | drive.google.com, mail.google.com | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/google-storage-nag-hider.user.js) |
+| SharePoint: browser-opened start page / new tab goes to a blank page or Google Translate | *.sharepoint.com | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/sharepoint-newtab-redirect.user.js) |
 
 ## Getting updates quickly
 

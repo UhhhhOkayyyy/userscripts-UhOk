@@ -1,6 +1,6 @@
 # userscripts_Canh — notes for Claude
 
-**Public** repo of Cảnh's Tampermonkey userscripts (Chrome on macOS).
+**Public** repo of Cảnh's Tampermonkey userscripts (Chrome on macOS; `google-search-tabs` also runs on Firefox Android).
 Tampermonkey auto-updates each script from its `@updateURL`, which points to the `main` branch.
 
 ## Scripts
@@ -13,6 +13,9 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 | `scripts/facebook-emoji-sticker-preloader.user.js` | facebook.com, messenger.com | Opens the emoji/sticker panels once to preload icons |
 | `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app |
 | `scripts/default-media-volume.user.js` | all sites | Sets the default media volume to 10% |
+| `scripts/google-search-tabs.user.js` | google.com/search (also Tampermonkey on Firefox Android) | Keeps only All, Images, AI Mode, Tools tabs; centers them; tapping Tools also toggles a row of links to the hidden tabs (Shopping, Videos, Short videos, News, …) |
+| `scripts/google-storage-nag-hider.user.js` | drive.google.com, mail.google.com | Hides storage warnings and Google One upgrade prompts (VI + EN) unless usage is >= 94%; Drive opens "My Drive" instead of Home |
+| `scripts/sharepoint-newtab-redirect.user.js` | *.sharepoint.com | When the browser auto-opens the company SharePoint page (Intune startup/new tab), redirects to about:blank or Google Translate |
 
 ## Rules for changes
 
@@ -28,3 +31,50 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 7. New script: add it to the table above and to `README.md`.
 8. Defaults for scripts with a UI: a theme list (Dim, Dracula, Luxury, Business, Silk, Classic, Indigo, Neon, Glass, Sky, Dark, Night; reorderable, pinnable, deletable), a confirmation before every delete, and a sound when a save finishes.
 9. Workflow: create a branch, commit, push, then ask the user whether to merge into `main`.
+
+## Code map
+
+Jump straight to the function you need instead of reading whole files. Search by name (`grep -n "function scan" scripts/<file>`); line numbers drift.
+New scripts mark sections with `// ===== [A] ... =====` comments.
+
+### `google-search-tabs.user.js`
+- `[A]` `KEEP_RE`, `TOOLS_RE`, `KEEP_UDM`: which tabs stay (matched by visible text VI/EN, or `udm` 2 = Images, 50 = AI Mode).
+- `[B]` `HIDDEN_TABS`: links shown under Tools (built from the current `q`; add/remove tabs here).
+- `css`: hiding, centering (`margin-inline: auto` on first/last visible item) and panel style.
+- `findTabRow()`: finds the tab row as the parent of the Images link. Fix here if Google changes its markup.
+- `classify(item)`: keep/hide decision per tab. `findTools(row)`: locates the Tools button (adds one if missing).
+- `apply()`: main pass, re-run by a debounced `MutationObserver`.
+
+### `google-storage-nag-hider.user.js`
+- `SHOW_FROM_PERCENT` (94): at or above it nothing is hidden.
+- `[A]` Drive redirect from Home (`/drive/home`, `/drive/u/N/`) to `my-drive`, only on first load.
+- `[B]` `percentFromText()`, `pagePercent()`: read usage from "Bộ nhớ (đã dùng 93%)", "Storage (93% full)", "X GB of Y GB", "storage is full" (= 100%).
+- `[C]` `NAG_RE`: warning/upgrade phrases (VI + EN). Add new reported phrases here.
+- `bannerBox()`: climbs to the banner container (Drive: `[jsname="XO0b7c"]` wrapper around `[role="region"][aria-label="Đã dùng 93% bộ nhớ"]`).
+- `scan()` steps: 1) Drive banner region, 2) Upgrade button `[data-rp-onramp-container]` / one.google.com links, 3) sidebar "Get more storage" `[data-target="upgrade-storage"]`, 4) text walk for Gmail and other variants (skips email rows).
+
+### `sharepoint-newtab-redirect.user.js`
+- `[A]` settings in `GM_getValue`: `startUrls` (saved start pages), `target` (`blank` / `translate`), `enabled`.
+- `isStartUrl()`: saved URLs, or a guess (tenant root, `/_layouts/15/sharepoint.aspx`, `SitePages/Home.aspx`) when none are saved.
+- `[B]` `openedByBrowser()`: empty referrer (or only the Microsoft login hop) and a short tab history. `#keep` in the URL skips the redirect.
+- `[C]` Tampermonkey menu: save this page, clear the list (with confirm), switch target, on/off; `ding()` plays the save sound.
+
+### `zalo-web-plus.user.js`
+- Utilities: `ding()`, `toast()`. Themes: `DEFAULT_THEMES`, `themeCSS()`, `applyTheme()`, `openThemes()`.
+- Unread rows: `isUnread()`, `scan()`, `closeGaps()`, `unreadList()`, `badge()`.
+- Per-person media/avatar hiding: `MEDIA`, `refreshMediaCSS()`, `headerButtons()`.
+- Banners: `killBanners()`. Nav/settings UI: `makeTab()`, `addNavButtons()`, `panel()`, `confirmBtn()`, `openSettings()`.
+- Translation: `LANGS`, `gtranslate()`, `pumpTr()`, `translateAll()`. Home view: `goHome()`, `homeRender()`. Entry: `start()`.
+
+### `google-chat-plus.user.js`
+- Settings: `PREVIEW_LINES`, `PREVIEW_DELAY`, `STORE_KEY`, `THEME_KEY`; selectors `ITEM_SEL`, `SIDE`, `LIST`, `CHAT`.
+- Themes: `THEMES`, `loadState()`, `saveState()`, `applyTheme()`, `renderPanel()`, `themeRow()`, `moveTheme()`, `dropTheme()`, `ensureThemeButton()`.
+- Unread highlight: `markSelected()`, `applyEnabled()`, `toggle()`, `refresh()`. Hover preview: `previewData()`, `showPreview()`, `hidePreview()`.
+
+### `messenger-cleaner.user.js`
+- Promo banners and pinned bar: `PROMO_REGEX`, `CALL_REGEX`, `MAX_BAR_H`, `findHeaders()`, `scan()`, `mark()`, `unhide()`.
+- Per-chat blur: `MEDIA`, `curName()`, `findPane()`, `toggleChat()`, `headerButton()`, `imageButtons()`, `applyMedia()`, `openPanel()`.
+- Communities tab: `COMMUNITY_REGEX`, `hideCommunities()`.
+
+### Small scripts
+`cashflow-hide-banner`, `default-media-volume`, `facebook-emoji-sticker-preloader`: under 60 lines each; read them whole.
