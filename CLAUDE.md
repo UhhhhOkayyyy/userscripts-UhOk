@@ -15,7 +15,7 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 | `scripts/default-media-volume.user.js` | all sites | Sets the default media volume to 10% |
 | `scripts/google-search-tabs.user.js` | google.com/search (also Tampermonkey on Firefox Android) | Keeps only All, Images, AI Mode, Tools tabs; All + Images centered, AI Mode + Tools at the right end (one centered group on narrow screens); tapping Tools also toggles a row of links to the hidden tabs (Shopping, Videos, Short videos, News, …) |
 | `scripts/google-storage-nag-hider.user.js` | drive.google.com, mail.google.com | Hides storage warnings and Google One upgrade prompts (VI + EN) unless usage is >= 94%; Drive opens "My Drive" instead of Home |
-| `scripts/sharepoint-newtab-redirect.user.js` | *.sharepoint.com | When the browser auto-opens the company SharePoint page (Intune startup/new tab), redirects to about:blank or Google Translate |
+| `scripts/sharepoint-newtab-redirect.user.js` | *.sharepoint.com | Company SharePoint page auto-opened by the browser (Intune startup/new tab/Home) is shown once per time slot (default 7, 12, 17h); other auto-opens redirect to about:blank or Google Translate |
 
 ## Rules for changes
 
@@ -60,10 +60,11 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 - `scan()` steps: 1) Drive banner region, 2) Upgrade button `[data-rp-onramp-container]` / one.google.com links, 3) sidebar "Get more storage" `[data-target="upgrade-storage"]`, 4) text walk for Gmail and other variants (skips email rows).
 
 ### `sharepoint-newtab-redirect.user.js`
-- `[A]` settings in `GM_getValue`: `startUrls` (saved start pages), `target` (`blank` / `translate`), `enabled`.
-- `isStartUrl()`: saved URLs, or a guess (tenant root, `/_layouts/15/sharepoint.aspx`, `SitePages/Home.aspx`) when none are saved.
-- `[B]` `openedByBrowser()`: empty referrer (or only the Microsoft login hop) and a short tab history. `#keep` in the URL skips the redirect.
-- `[C]` Tampermonkey menu: save this page, clear the list (with confirm), switch target, on/off; `ding()` plays the save sound.
+- `[A]` settings in `GM_getValue`: `startUrls` (saved start pages), `target` (`blank` / `translate`), `enabled`, `slots` (hours, default `DEFAULT_SLOTS` = [7, 12, 17]), `lastShown` (ms of the last allowed show).
+- `isStartUrl()`: saved URLs (also matches with `/SitePages/Home.aspx` stripped), or a guess: tenant root, `/_layouts/15/sharepoint.aspx`, a site root `/sites/<name>` (Intune uses `/sites/SpringProduction`), or its `SitePages/Home.aspx`.
+- `[B]` `openedByBrowser()`: empty referrer, or only a login hop (`LOGIN_RE`: Microsoft login, SharePoint `/_forms`, `/_layouts/15/Authenticate`), and a short tab history (<= 2, or <= 6 after login). `#keep` in the URL skips the redirect and uses no slot.
+- `[B2]` `slotStart(now)`: start of the current slot (latest slot hour <= now today; `null` before the first slot = always redirect). `allowNow()`: allows once per slot by comparing `lastShown` with the slot start, then stores `now`.
+- `[C]` Tampermonkey menu: change slot hours, reset the current slot (confirm), 🔍 check this page (diagnostic alert: start URL?, referrer, history length, slot state), save this page, clear the list (confirm), switch target, on/off; `ding()` plays the save sound.
 
 ### `zalo-web-plus.user.js`
 - Runs at `document-start`: `css`, `themeStyle`, `avaStyle`, `splitStyle` are added before Zalo draws (no photo flash). `start()` waits for `body`, then `scan()` on a MutationObserver (150 ms) + every 1.5 s.
