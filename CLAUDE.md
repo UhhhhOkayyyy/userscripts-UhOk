@@ -8,7 +8,7 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 | File | Site | What it does |
 |---|---|---|
 | `scripts/zalo-web-plus.user.js` | chat.zalo.me | Hides banners; orange blinking unread rows + red unread count; per-person (1-1 chat) and per-image hiding of media/avatar; message translation with language pickers; links open in a new tab; resizable list; hide people from the list; themes; home view |
-| `scripts/google-chat-plus.user.js` | chat.google.com | Yellow blinking unread conversations; hover preview of the last message; theme button |
+| `scripts/google-chat-plus.user.js` | chat.google.com | Yellow blinking unread conversations; hover preview of the last message; bright highlight of the open conversation; 🎨 Theme button next to the "Chat" logo (top left) |
 | `scripts/messenger-cleaner.user.js` | facebook.com, messenger.com | Hides payment promo banners (Zalopay etc.), the pinned-message bar and the Communities tab; per-chat blur of images/avatars/stickers/GIFs (only text stays readable); 🐵/🙈 button next to the chat name in the chat header; ⚙️ settings button next to the "Chats" title opens a panel (current chat on/off, option switches, list of hidden chats); 👁/🙈 button on each image/sticker to show/hide it individually |
 | `scripts/facebook-emoji-sticker-preloader.user.js` | facebook.com, messenger.com | Opens the emoji/sticker panels once to preload icons |
 | `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app, in any language (hidden by the `.warning-bar` class, not by text) |
@@ -83,8 +83,9 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 
 ### `google-chat-plus.user.js`
 - Settings: `PREVIEW_LINES`, `PREVIEW_DELAY`, `STORE_KEY`, `THEME_KEY`; selectors `ITEM_SEL`, `SIDE`, `LIST`, `CHAT`.
-- Themes: `THEMES`, `loadState()`, `saveState()`, `applyTheme()`, `renderPanel()`, `themeRow()`, `moveTheme()`, `dropTheme()`, `ensureThemeButton()`.
-- Unread highlight: `markSelected()`, `applyEnabled()`, `toggle()`, `refresh()`. Hover preview: `previewData()`, `showPreview()`, `hidePreview()`.
+- Themes: `THEMES`, `loadState()`, `saveState()`, `applyTheme()`, `renderPanel()`, `themeRow()`, `moveTheme()`, `dropTheme()`, `ensureThemeButton()` (placed after the visible `#gb a[aria-label="Chat logo"]`; fallbacks: under the New chat FAB, then a floating button).
+- Open conversation: `markSelected()` adds `.cgc-sel` to list items whose `data-group-id` (`dm/<id>` or `space/<id>`) matches `[role=main][data-group-id]` or the id in the URL; CSS gives it a bright blue background in every theme.
+- Unread highlight: `applyEnabled()`, `toggle()`, `refresh()`. Hover preview: `previewData()`, `showPreview()`, `hidePreview()`.
 
 ### `messenger-cleaner.user.js`
 - Promo banners and pinned bar: `PROMO_REGEX`, `CALL_REGEX`, `MAX_BAR_H`, `findHeaders()`, `scan()`, `mark()`, `unhide()`.

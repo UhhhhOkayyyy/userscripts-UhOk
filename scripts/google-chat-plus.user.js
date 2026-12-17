@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Chat – Tô vàng tin chưa đọc + xem trước + Theme
 // @namespace    canh.gchat.layout
-// @version      0.4.1
+// @version      0.5.0
 // @description  Giữ giao diện gốc. Tô vàng + nhấp nháy hội thoại chưa đọc; rê chuột để xem trước tin nhắn cuối (không bị tính là đã đọc); nút đổi theme ở thanh bên trái.
 // @match        https://chat.google.com/*
 // @run-at       document-idle
@@ -63,7 +63,8 @@
     ':not([data-is-fab="true"]):not([role="search"]):not(.cgc-themebtn)';
   // Phần tử giữ nguyên màu chữ
   const KEEP_FG = ':not([style*="background"]):not([style*="background"] *)' +
-    ':not([data-is-unread="true"]):not([data-is-unread="true"] *):not([jsname="bgckF"]):not([jsname="bgckF"] *)';
+    ':not([data-is-unread="true"]):not([data-is-unread="true"] *):not([jsname="bgckF"]):not([jsname="bgckF"] *)' +
+    ':not(.cgc-sel):not(.cgc-sel *)';
 
   // ---------- CSS ----------
   const T = 'html[data-cgc-theme]';
@@ -94,9 +95,12 @@
     ${T} :is(${LIST}) [jsname="exilE"] { color: var(--t-muted) !important; }
     ${T} #gb #aso_search_form_anchor[role="search"] { background: var(--t-list) !important; border-radius: 24px; }
     ${T} :is(${SIDE}) [data-is-fab="true"] { background: var(--t-list) !important; color: var(--t-text) !important; }
-    ${T} :is(${SIDE}, ${LIST}) [role="listitem"].cgc-sel {
-      background: color-mix(in srgb, var(--t-accent) 28%, var(--t-list)) !important; border-radius: 12px;
+    /* Hội thoại đang mở: nền sáng, nổi bật hẳn so với các dòng khác (có theme hay không đều áp dụng) */
+    html body [role="listitem"][data-group-id].cgc-sel {
+      background: #c2e7ff !important; border-radius: 12px;
+      box-shadow: inset 4px 0 0 #0b57d0, 0 0 0 2px #8ab4f8 !important;
     }
+    html body [role="listitem"][data-group-id].cgc-sel * { color: #001d35 !important; }
     /* Tin nhắn: chữ đậm hơn, bong bóng theo theme */
     ${T} [jsname="Ne3sFf"] [jsname="bgckF"] {
       background: var(--t-other) !important; color: var(--t-other-text) !important;
@@ -115,6 +119,8 @@
       font: 500 14px/20px "Google Sans", Roboto, sans-serif;
     }
     .cgc-themebtn:hover { background: rgba(128,128,128,.3); }
+    .cgc-themebtn.cgc-inhead { margin: 0 0 0 8px; padding: 6px 12px; gap: 6px; border-radius: 18px; white-space: nowrap; }
+    .cgc-headbox { display: flex !important; align-items: center; }
     .cgc-themebtn.cgc-float { position: fixed; left: 12px; bottom: 12px; z-index: 99990; background: #303134; color: #fff; }
 
     /* Bảng chọn theme */
@@ -384,30 +390,47 @@
   }
 
   function ensureThemeButton() {
-    const fab = document.querySelector('[jsname="dSgCJc"] > [jsname="yPINCb"] button[data-is-fab="true"]');
     let btn = document.querySelector('.cgc-themebtn');
-    if (fab) {
-      // Đặt ngay dưới nút "New chat"
-      const wrap = fab.closest('[data-is-tooltip-wrapper]') || fab;
-      const host = wrap.parentElement;
-      if (btn && btn.previousElementSibling === host && !btn.classList.contains('cgc-float')) return;
+    // 1) Ưu tiên: cạnh logo "Chat" (bấm về home) ở thanh trên cùng
+    const logo = [...document.querySelectorAll('#gb a[aria-label="Chat logo"], #gb a[href$="/home"]')]
+      .find(a => a.offsetWidth > 0 || a.querySelector('img'));
+    if (logo) {
+      if (btn && btn.previousElementSibling === logo) return;
       if (!btn) btn = makeThemeButton();
-      btn.classList.remove('cgc-float');
-      host.after(btn);
-    } else {
-      // Không tìm thấy thanh trái (đang thu gọn): dùng nút nổi góc dưới trái
-      if (!btn) btn = makeThemeButton();
-      btn.classList.add('cgc-float');
-      if (btn.parentElement !== document.body) document.body.appendChild(btn);
+      btn.classList.remove('cgc-float'); btn.classList.add('cgc-inhead');
+      logo.parentElement.classList.add('cgc-headbox');
+      logo.after(btn);
+      return;
     }
+    // 2) Dự phòng: dưới nút "New chat"
+    const fab = document.querySelector('[jsname="dSgCJc"] > [jsname="yPINCb"] button[data-is-fab="true"]');
+    if (fab) {
+      const host = (fab.closest('[data-is-tooltip-wrapper]') || fab).parentElement;
+      if (btn && btn.previousElementSibling === host) return;
+      if (!btn) btn = makeThemeButton();
+      btn.classList.remove('cgc-float', 'cgc-inhead');
+      host.after(btn);
+      return;
+    }
+    // 3) Không tìm thấy gì: nút nổi góc dưới trái
+    if (!btn) btn = makeThemeButton();
+    btn.classList.remove('cgc-inhead'); btn.classList.add('cgc-float');
+    if (btn.parentElement !== document.body) document.body.appendChild(btn);
   }
 
   // Đánh dấu hội thoại đang mở trong danh sách (vì theme làm mất nền chọn của Google)
   function markSelected() {
+    // ID hội thoại: từ khung chat chính, nếu không có thì lấy từ URL (/app/chat/<id>, /dm/<id>, /room/<id>)
     const main = document.querySelector('[role="main"][data-group-id]');
+    const urlId = (location.pathname.match(/\/(?:chat|dm|room|space)\/([^/?#]+)/) || [])[1] || '';
     const gid = main ? main.getAttribute('data-group-id') : '';
-    document.querySelectorAll('.cgc-sel').forEach(e => { if (e.getAttribute('data-group-id') !== gid) e.classList.remove('cgc-sel'); });
-    if (gid) document.querySelectorAll(`[role="listitem"][data-group-id="${CSS.escape(gid)}"]`).forEach(e => e.classList.add('cgc-sel'));
+    // data-group-id có dạng "dm/xxxx" hoặc "space/xxxx"
+    const isCur = e => {
+      const g = e.getAttribute('data-group-id') || '';
+      return (gid && g === gid) || (urlId && (g === urlId || g.endsWith('/' + urlId)));
+    };
+    document.querySelectorAll('.cgc-sel').forEach(e => { if (!isCur(e)) e.classList.remove('cgc-sel'); });
+    if (gid || urlId) document.querySelectorAll('[role="listitem"][data-group-id]').forEach(e => { if (isCur(e)) e.classList.add('cgc-sel'); });
   }
 
   // ---------- Xem trước khi rê chuột (chỉ đọc nội dung đã có sẵn, không mở hội thoại) ----------
