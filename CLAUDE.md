@@ -11,7 +11,7 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 | `scripts/google-chat-plus.user.js` | chat.google.com | Yellow blinking unread conversations; hover preview of the last message; theme button |
 | `scripts/messenger-cleaner.user.js` | facebook.com, messenger.com | Hides payment promo banners (Zalopay etc.), the pinned-message bar and the Communities tab; per-chat blur of images/avatars/stickers/GIFs (only text stays readable); ⚙️ settings button next to the "Chats" title opens a panel (current chat on/off, option switches, list of hidden chats); 👁/🙈 button on each image/sticker to show/hide it individually |
 | `scripts/facebook-emoji-sticker-preloader.user.js` | facebook.com, messenger.com | Opens the emoji/sticker panels once to preload icons |
-| `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app |
+| `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app, in any language (hidden by the `.warning-bar` class, not by text) |
 | `scripts/default-media-volume.user.js` | all sites | Sets the default media volume to 10% |
 | `scripts/google-search-tabs.user.js` | google.com/search (also Tampermonkey on Firefox Android) | Keeps only All, Images, AI Mode, Tools tabs; All + Images centered, AI Mode + Tools at the right end (one centered group on narrow screens); tapping Tools also toggles a row of links to the hidden tabs (Shopping, Videos, Short videos, News, …) |
 | `scripts/google-storage-nag-hider.user.js` | drive.google.com, mail.google.com | Hides storage warnings and Google One upgrade prompts (VI + EN) unless usage is >= 94%; Drive opens "My Drive" instead of Home |
@@ -94,3 +94,4 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 
 ### Small scripts
 `cashflow-hide-banner`, `default-media-volume`, `facebook-emoji-sticker-preloader`: under 60 lines each; read them whole.
+- `cashflow-hide-banner`: CSS hides `.warning-bar` at document-start (any language); `hideByText()` + `TEXT_RE` is a fallback for short `body` children without an iframe that mention Google Apps Script (add new language phrases to `TEXT_RE`).
