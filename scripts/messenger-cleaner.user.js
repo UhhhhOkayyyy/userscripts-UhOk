@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Messenger Cleaner – ẩn banner Zalopay & thanh tin nhắn ghim
 // @namespace    https://facebook.com/
-// @version      1.4.0
+// @version      1.5.0
 // @description  Ẩn banner khuyến mãi thanh toán (Zalopay, Claim now...), thanh "tin nhắn đã ghim", tab Communities; ẩn ảnh/avatar/sticker theo người/nhóm chọn (nút ⚙️ cạnh chữ Chats), nút hiện/ẩn từng ảnh
 // @match        https://www.facebook.com/*
 // @match        https://web.facebook.com/*
@@ -169,6 +169,10 @@
     .mp-toggle { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent;
       font-size: 18px; cursor: pointer; flex: 0 0 auto; margin-left: 6px; }
     [data-mp-title] { display: flex !important; align-items: center; }
+    [data-mp-head] { display: flex !important; align-items: center; gap: 4px; }
+    .mp-headbtn { width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent;
+      font-size: 16px; cursor: pointer; flex: 0 0 auto; padding: 0; }
+    .mp-headbtn:hover { background: rgba(127,127,127,.2); }
     .mp-toggle:hover { background: rgba(127,127,127,.2); }
     #mp-panel { position: fixed; top: 70px; left: 20px; z-index: 99999; width: 320px; max-height: 70vh; overflow: auto;
       background: #242526; color: #e4e6eb; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.5);
@@ -229,6 +233,25 @@
     box.appendChild(btn);
   }
 
+  // Nút 🐵/🙈 cạnh tên người/nhóm ở header chat (ngoài nút trong bảng ⚙️)
+  const SR_HEAD = /^(conversation with|messages|tin nhắn|cuộc trò chuyện với)/i;   // h3 ẩn cho trình đọc màn hình
+  function headerButton(pane) {
+    let btn = pane.querySelector('.mp-headbtn');
+    if (!btn) {
+      const h3 = [...pane.querySelectorAll('h3')].find(h => !SR_HEAD.test(h.textContent.trim()) && !h.closest('[role="log"]') && visible(h));
+      if (!h3 || !h3.parentElement) return;
+      h3.parentElement.setAttribute('data-mp-head', '');
+      btn = document.createElement('button');
+      btn.className = 'mp-headbtn';
+      btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); toggleChat(); });
+      h3.after(btn);
+    }
+    const on = !!hiddenChats[curThread()];
+    const txt = on ? '🙈' : '🐵';
+    if (btn.textContent !== txt) btn.textContent = txt;   // chỉ đổi khi khác, tránh vòng lặp MutationObserver
+    btn.title = on ? 'Đang ẩn ảnh/sticker/avatar chat này – bấm để hiện' : 'Ẩn ảnh/sticker/avatar chat này';
+  }
+
   // Nút 👁/🙈 trên từng ảnh/video trong chat
   function imageButtons(pane, chatHidden) {
     const items = [
@@ -278,6 +301,7 @@
     if (!pane) return;
     document.querySelectorAll('[data-mp-pane]').forEach(p => p !== pane && p.removeAttribute('data-mp-pane'));
     pane.setAttribute('data-mp-pane', '');
+    headerButton(pane);
     imageButtons(pane, chatHidden);
   }
 
@@ -404,5 +428,5 @@
   });
 
   console.info('[Messenger Cleaner] đã chạy ✅', opt);
-  document.documentElement.setAttribute('data-mc-loaded', '1.4.0'); // dấu hiệu script đã chạy
+  document.documentElement.setAttribute('data-mc-loaded', '1.5.0'); // dấu hiệu script đã chạy
 })();

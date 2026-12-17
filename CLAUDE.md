@@ -9,7 +9,7 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 |---|---|---|
 | `scripts/zalo-web-plus.user.js` | chat.zalo.me | Hides banners; orange blinking unread rows + red unread count; per-person (1-1 chat) and per-image hiding of media/avatar; message translation with language pickers; links open in a new tab; resizable list; hide people from the list; themes; home view |
 | `scripts/google-chat-plus.user.js` | chat.google.com | Yellow blinking unread conversations; hover preview of the last message; theme button |
-| `scripts/messenger-cleaner.user.js` | facebook.com, messenger.com | Hides payment promo banners (Zalopay etc.), the pinned-message bar and the Communities tab; per-chat blur of images/avatars/stickers/GIFs (only text stays readable); ⚙️ settings button next to the "Chats" title opens a panel (current chat on/off, option switches, list of hidden chats); 👁/🙈 button on each image/sticker to show/hide it individually |
+| `scripts/messenger-cleaner.user.js` | facebook.com, messenger.com | Hides payment promo banners (Zalopay etc.), the pinned-message bar and the Communities tab; per-chat blur of images/avatars/stickers/GIFs (only text stays readable); 🐵/🙈 button next to the chat name in the chat header; ⚙️ settings button next to the "Chats" title opens a panel (current chat on/off, option switches, list of hidden chats); 👁/🙈 button on each image/sticker to show/hide it individually |
 | `scripts/facebook-emoji-sticker-preloader.user.js` | facebook.com, messenger.com | Opens the emoji/sticker panels once to preload icons |
 | `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app, in any language (hidden by the `.warning-bar` class, not by text) |
 | `scripts/default-media-volume.user.js` | all sites | Sets the default media volume to 10% |
@@ -88,7 +88,7 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 
 ### `messenger-cleaner.user.js`
 - Promo banners and pinned bar: `PROMO_REGEX`, `CALL_REGEX`, `MAX_BAR_H`, `findHeaders()`, `scan()`, `mark()`, `unhide()`.
-- Per-chat blur: `MEDIA`, `STICKER` (stickers are `div[role=img]` with a background image), `curName()`, `findPane()`, `toggleChat()`, `imageButtons()`, `applyMedia()`.
+- Per-chat blur: `MEDIA`, `STICKER` (stickers are `div[role=img]` with a background image), `curName()`, `findPane()`, `toggleChat()`, `headerButton()` (🐵/🙈 after the visible name `h3` in the chat header; `SR_HEAD` skips screen-reader-only h3s), `imageButtons()`, `applyMedia()`.
 - Settings: `settingsButton()` (⚙️ next to the `h1` "Chats"), `openPanel()` (current chat, switches, hidden-chat list).
 - Communities tab: `COMMUNITY_REGEX`, `hideCommunities()`.
 
