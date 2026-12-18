@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Zalo Web+ (Cảnh)
 // @namespace    canh.zalo.plus
-// @version      2.1.0
+// @version      2.1.1
 // @description  Ẩn banner, tin chưa đọc tô cam + nhấp nháy + số đỏ, ẩn ảnh/video/avatar theo người (chat 1-1), dịch tin nhắn, ẩn người khỏi danh sách, theme, trang chủ
 // @match        https://chat.zalo.me/*
 // @run-at       document-start
@@ -126,6 +126,10 @@
 #contact-search{order:99}
 #chatViewContainer{display:flex!important;flex-direction:column}
 #chatViewContainer>#header{order:99;border-top:1px solid rgba(127,127,127,.25)}
+/* ép flex làm ô soạn tin (footer) bị co lại khi header/banner cao hơn (tên dài, nút 👁/🌐 xuống dòng, thanh kết bạn…)
+   → mất nút Gửi, Enter không gửi. Chỉ cho vùng tin nhắn co giãn, các thanh khác giữ nguyên chiều cao. */
+#chatViewContainer>*{flex-shrink:0!important}
+#chatViewContainer>:is(#messageView,:has(#messageView)){flex:1 1 0!important;min-height:0!important}
 /* tin nhắc hẹn (reminder): nổi bật, hiện đủ chữ */
 .message-info:has(.reminder-msg-info-text){background:#FFE9C7!important;border:1px solid #FFB547;border-radius:12px;padding:8px 12px!important;max-width:92%;margin-left:auto;margin-right:auto}
 .message-info:has(.reminder-msg-info-text) *{color:#2B1A00!important}
