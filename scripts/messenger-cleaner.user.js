@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Messenger Cleaner – ẩn banner Zalopay & thanh tin nhắn ghim
 // @namespace    https://facebook.com/
-// @version      1.6.0
+// @version      1.7.0
 // @description  Ẩn banner khuyến mãi thanh toán (Zalopay, Claim now...), thanh "tin nhắn đã ghim", tab Communities; ẩn ảnh/avatar/sticker theo người/nhóm chọn (nút ⚙️ cạnh chữ Chats), nút hiện/ẩn từng ảnh
 // @match        https://www.facebook.com/*
 // @match        https://web.facebook.com/*
@@ -381,13 +381,20 @@
 
   /* ============================================================
    * 3d) THANH KÉO GIỮA CỘT 1 (danh sách chat) VÀ CỘT 2 (khung chat)
-   *     Mỗi lần tải trang: khung chat (cột 2) rộng tối đa CHAT_W px, phần còn lại cho cột 1.
-   *     Kéo thanh để đổi (không lưu, F5 là về mặc định). Double-click thanh = về mặc định.
+   *     Cố định: cột 1 = COL1_W px, cột 2 = CHAT_W px (tổng TOTAL_W). Phần trống bên phải = nền tối.
+   *     Kéo thanh = dời ranh giới (cột 1 rộng ra thì cột 2 hẹp lại, tổng không đổi).
+   *     Độ rộng kéo được LƯU (GM_setValue 'col1W'), F5 vẫn giữ. Double-click thanh = về 400/800.
    * ============================================================ */
-  const CHAT_W = 800;      // độ rộng mặc định của khung chat (cột 2)
+  const COL1_W = 400;      // độ rộng mặc định cột 1 (danh sách chat)
+  const CHAT_W = 800;      // độ rộng mặc định cột 2 (khung chat)
+  const TOTAL_W = COL1_W + CHAT_W;
   const COL1_MIN = 260;    // cột 1 không hẹp hơn
   const COL2_MIN = 360;    // cột 2 không hẹp hơn
-  let col1 = null, fbW = 0, userW = null; // userW = độ rộng cột 1 do người dùng kéo (chỉ trong phiên)
+  const DARK_BG = '#18191a'; // nền tối cho phần trống (màu nền dark mode của Facebook)
+  let col1 = null, col2 = null, fbW = 0;
+  let savedW = get('col1W', null);   // độ rộng cột 1 người dùng đã kéo (null = mặc định)
+
+  GM_addStyle(`[data-mc-cols] { background: ${DARK_BG} !important; }`);
 
   // Cột 1 = tổ tiên của tiêu đề "Chats" cao gần hết màn hình, có cha rộng hơn hẳn
   function findCol1() {
@@ -400,52 +407,73 @@
     return null;
   }
 
-  // Độ rộng cột 1 sao cho cột 2 = CHAT_W (cột 3 "thông tin" nếu đang mở vẫn giữ nguyên)
-  function defaultW() {
-    const parent = col1.parentElement.getBoundingClientRect();
-    let others = 0;   // các cột khác ngoài cột 1 & cột 2 (vd. cột thông tin bên phải)
-    const kids = [...col1.parentElement.children].filter(k => k !== col1 && k.getBoundingClientRect().width > 0);
-    kids.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width);
-    kids.slice(1).forEach(k => { others += k.getBoundingClientRect().width; }); // kids[0] = cột 2 (rộng nhất)
-    return parent.width - others - CHAT_W;
+  // Cột 2 = cột anh em rộng nhất của cột 1 (đánh dấu lần đầu, sau đó dùng lại vì khi đã cố định có thể không còn rộng nhất)
+  function findCol2() {
+    const parent = col1.parentElement;
+    const marked = parent.querySelector(':scope > [data-mc-col2]');
+    if (marked) return marked;
+    const kids = [...parent.children].filter(k => k !== col1 && k.getBoundingClientRect().width > 0);
+    kids.sort((x, y) => y.getBoundingClientRect().width - x.getBoundingClientRect().width);
+    if (kids[0]) kids[0].setAttribute('data-mc-col2', '');
+    return kids[0] || null;
   }
 
-  function setCol1(w) {
-    const max = col1.parentElement.getBoundingClientRect().width - COL2_MIN;
-    w = Math.round(Math.max(COL1_MIN, Math.min(w, max)));
-    for (const k of ['width', 'min-width', 'max-width', 'flex-basis']) col1.style.setProperty(k, w + 'px', 'important');
-    col1.style.setProperty('flex-shrink', '0', 'important');
+  function fix(el, w, shrink) {
+    for (const k of ['width', 'max-width', 'flex-basis']) el.style.setProperty(k, w + 'px', 'important');
+    el.style.setProperty('flex-grow', '0', 'important');
+    el.style.setProperty('flex-shrink', shrink ? '1' : '0', 'important');
+  }
+
+  // w = độ rộng cột 1; cột 2 = TOTAL_W - w
+  function setCols(w) {
+    w = Math.round(Math.max(COL1_MIN, Math.min(w, TOTAL_W - COL2_MIN)));
+    fix(col1, w, false);
+    col1.style.setProperty('min-width', w + 'px', 'important');
     // Khối con mang độ rộng cố định cũ của Facebook (fbW) → cho giãn 100% theo cột
     col1.querySelectorAll(':scope > *, :scope > * > *, :scope > * > * > *, :scope > * > * > * > *').forEach(el => {
       if (!el.hasAttribute('data-mc-fill') && Math.abs(el.getBoundingClientRect().width - fbW) < 2) el.setAttribute('data-mc-fill', '');
     });
+    col2 = findCol2();
+    if (col2) {
+      fix(col2, TOTAL_W - w, true);   // màn hình hẹp thì cột 2 được co lại
+      col2.style.setProperty('min-width', COL2_MIN + 'px', 'important');
+    }
+    col1.parentElement.setAttribute('data-mc-cols', '');   // nền tối cho phần trống bên phải
+    return w;
   }
 
   function splitter() {
     const c = findCol1();
     if (!c) { document.getElementById('mc-split')?.remove(); return; }
     if (c !== col1) { col1 = c; fbW = c.getBoundingClientRect().width; }
-    setCol1(userW ?? defaultW());
+    setCols(savedW ?? COL1_W);
     let bar = document.getElementById('mc-split');
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'mc-split';
-      bar.title = 'Kéo để đổi độ rộng · Double-click: khung chat về 800px';
+      bar.title = 'Kéo để đổi độ rộng (tự lưu) · Double-click: về 400px / 800px';
       bar.addEventListener('pointerdown', e => {
         e.preventDefault(); bar.setPointerCapture(e.pointerId);
         bar.classList.add('drag'); document.documentElement.classList.add('mc-dragging');
       });
       bar.addEventListener('pointermove', e => {
         if (!bar.classList.contains('drag') || !col1) return;
-        userW = e.clientX - col1.getBoundingClientRect().left;
-        setCol1(userW); placeSplit();
+        savedW = setCols(e.clientX - col1.getBoundingClientRect().left);
+        placeSplit();
       });
-      bar.addEventListener('pointerup', () => { bar.classList.remove('drag'); document.documentElement.classList.remove('mc-dragging'); });
-      bar.addEventListener('dblclick', () => { userW = null; splitter(); });
+      bar.addEventListener('pointerup', () => {
+        if (!bar.classList.contains('drag')) return;
+        bar.classList.remove('drag'); document.documentElement.classList.remove('mc-dragging');
+        set('col1W', savedW); beep();   // lưu lại, F5 vẫn giữ
+      });
+      bar.addEventListener('dblclick', resetCols);
       document.body.appendChild(bar);
     }
     placeSplit();
   }
+  // Về mặc định 400 / 800 và xoá độ rộng đã lưu
+  function resetCols() { savedW = null; set('col1W', null); beep(); splitter(); }
+
   // Đặt thanh kéo ngay mép phải cột 1
   function placeSplit() {
     const bar = document.getElementById('mc-split');
@@ -453,7 +481,7 @@
     const r = col1.getBoundingClientRect();
     Object.assign(bar.style, { left: r.right + 'px', top: r.top + 'px', height: r.height + 'px' });
   }
-  addEventListener('resize', () => { if (col1) { setCol1(userW ?? defaultW()); placeSplit(); } });
+  addEventListener('resize', () => { if (col1) { setCols(savedW ?? COL1_W); placeSplit(); } });
 
   /* ============================================================
    * 3e) ẨN NÚT Home / Video / Friends / Gaming TRÊN THANH TRÊN CÙNG (giữ Marketplace)
@@ -512,7 +540,7 @@
     beep();
     alert(`Ẩn Home/Video/Friends/Gaming: ${opt.topnav ? 'BẬT' : 'TẮT'}`);
   });
-  GM_registerMenuCommand('↔️ Khung chat về 800px', () => { userW = null; splitter(); });
+  GM_registerMenuCommand('↔️ Cột về mặc định (400px / 800px)', resetCols);
   GM_registerMenuCommand('🙈 Ẩn/hiện ảnh + avatar của chat đang mở', toggleChat);
   GM_registerMenuCommand('⚙️ Mở bảng cài đặt', openPanel);
 
@@ -538,5 +566,5 @@
   });
 
   console.info('[Messenger Cleaner] đã chạy ✅', opt);
-  document.documentElement.setAttribute('data-mc-loaded', '1.6.0'); // dấu hiệu script đã chạy
+  document.documentElement.setAttribute('data-mc-loaded', '1.7.0'); // dấu hiệu script đã chạy
 })();
