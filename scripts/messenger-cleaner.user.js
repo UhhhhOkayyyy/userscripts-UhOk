@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Messenger Cleaner – ẩn banner Zalopay & thanh tin nhắn ghim
 // @namespace    https://facebook.com/
-// @version      1.7.0
+// @version      1.7.1
 // @description  Ẩn banner khuyến mãi thanh toán (Zalopay, Claim now...), thanh "tin nhắn đã ghim", tab Communities; ẩn ảnh/avatar/sticker theo người/nhóm chọn (nút ⚙️ cạnh chữ Chats), nút hiện/ẩn từng ảnh
 // @match        https://www.facebook.com/*
 // @match        https://web.facebook.com/*
@@ -167,7 +167,6 @@
     html[data-mp-hide-cur] [data-mp-pane] [data-mp-img="show"] img,
     html[data-mp-hide-cur] [data-mp-pane] [data-mp-img="show"] video,
     html[data-mp-hide-cur] [data-mp-pane] [data-mp-img="show"] [role="img"] { filter: none !important; }
-    [data-mp-wrap] { position: relative !important; }
     .mp-eye { position: absolute; top: 6px; left: 6px; z-index: 5; width: 26px; height: 26px; border: 0;
       border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 14px; line-height: 26px;
       text-align: center; cursor: pointer; padding: 0; opacity: .75; }
@@ -271,6 +270,8 @@
       const wrap = el.parentElement;
       if (!wrap || !id || /:$/.test(id)) continue;
       wrap.setAttribute('data-mp-wrap', '');
+      // Chỉ thêm relative khi khối đang static; KHÔNG đè absolute/fixed của Facebook (đè sẽ làm khối ảnh cao 0 → ảnh biến mất)
+      if (!wrap.style.position && getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
       const state = imgOverride[id] || (chatHidden ? 'hide' : 'show');
       if (imgOverride[id]) wrap.setAttribute('data-mp-img', imgOverride[id]); else wrap.removeAttribute('data-mp-img');
       let eye = wrap.querySelector(':scope > .mp-eye');
@@ -394,7 +395,7 @@
   let col1 = null, col2 = null, fbW = 0;
   let savedW = get('col1W', null);   // độ rộng cột 1 người dùng đã kéo (null = mặc định)
 
-  GM_addStyle(`[data-mc-cols] { background: ${DARK_BG} !important; }`);
+  GM_addStyle(`[data-mc-cols] { background: ${DARK_BG} !important; justify-content: center !important; }`); // nền tối + căn giữa các cột
 
   // Cột 1 = tổ tiên của tiêu đề "Chats" cao gần hết màn hình, có cha rộng hơn hẳn
   function findCol1() {
@@ -566,5 +567,5 @@
   });
 
   console.info('[Messenger Cleaner] đã chạy ✅', opt);
-  document.documentElement.setAttribute('data-mc-loaded', '1.7.0'); // dấu hiệu script đã chạy
+  document.documentElement.setAttribute('data-mc-loaded', '1.7.1'); // dấu hiệu script đã chạy
 })();
