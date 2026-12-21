@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Messenger Cleaner – ẩn banner Zalopay & thanh tin nhắn ghim
 // @namespace    https://facebook.com/
-// @version      1.5.0
+// @version      1.6.0
 // @description  Ẩn banner khuyến mãi thanh toán (Zalopay, Claim now...), thanh "tin nhắn đã ghim", tab Communities; ẩn ảnh/avatar/sticker theo người/nhóm chọn (nút ⚙️ cạnh chữ Chats), nút hiện/ẩn từng ảnh
 // @match        https://www.facebook.com/*
 // @match        https://web.facebook.com/*
@@ -32,6 +32,7 @@
     promo: get('hidePromo', true),
     pin: get('hidePin', true),
     communities: get('hideCommunities', true),
+    topnav: get('hideTopNav', true),   // ẩn Home/Video/Friends/Gaming trên thanh trên cùng (giữ Marketplace)
     debug: false, // chế độ kiểm tra: viền đỏ thay vì ẩn
   };
 
@@ -42,6 +43,11 @@
     html:not(.mc-show-pin) [role="button"][aria-label^="Pinned messages banner" i],
     html:not(.mc-show-pin) [role="button"][aria-label*="tin nhắn đã ghim" i] { display: none !important; }
     html.mc-debug:not(.mc-show-pin) [role="button"][aria-label^="Pinned messages banner" i] { display: flex !important; outline: 3px dashed #ff2e6e !important; opacity: .6; }
+    /* Cột 1 kéo rộng/hẹp: các khối con có độ rộng cố định của Facebook giãn theo cột */
+    [data-mc-fill] { width: 100% !important; max-width: none !important; min-width: 0 !important; }
+    #mc-split { position: fixed; z-index: 2147483000; width: 8px; margin-left: -4px; cursor: col-resize; background: transparent; transition: background .15s; }
+    #mc-split:hover, #mc-split.drag { background: rgba(120,140,255,.45); }
+    html.mc-dragging, html.mc-dragging * { cursor: col-resize !important; user-select: none !important; }
     html.mc-debug [data-mc-hide] { display: block !important; outline: 3px dashed #ff2e6e !important; opacity: .6; }
   `);
 
@@ -336,6 +342,7 @@
     sw('💳 Ẩn banner Zalopay', 'promo', 'hidePromo', () => opt.promo ? scan() : unhide('promo'));
     sw('📌 Ẩn thanh tin ghim', 'pin', 'hidePin', () => document.documentElement.classList.toggle('mc-show-pin', !opt.pin));
     sw('👥 Ẩn tab Communities', 'communities', 'hideCommunities', () => opt.communities ? hideCommunities() : unhide('communities'));
+    sw('🧭 Ẩn Home/Video/Friends/Gaming (giữ Marketplace)', 'topnav', 'hideTopNav', () => opt.topnav ? hideTopNav() : unhide('topnav'));
 
     const ids = Object.keys(hiddenChats);
     head(`Chat đang ẩn ảnh/avatar/sticker (${ids.length})`);
@@ -371,11 +378,107 @@
     });
   }
 
+
+  /* ============================================================
+   * 3d) THANH KÉO GIỮA CỘT 1 (danh sách chat) VÀ CỘT 2 (khung chat)
+   *     Mỗi lần tải trang: khung chat (cột 2) rộng tối đa CHAT_W px, phần còn lại cho cột 1.
+   *     Kéo thanh để đổi (không lưu, F5 là về mặc định). Double-click thanh = về mặc định.
+   * ============================================================ */
+  const CHAT_W = 800;      // độ rộng mặc định của khung chat (cột 2)
+  const COL1_MIN = 260;    // cột 1 không hẹp hơn
+  const COL2_MIN = 360;    // cột 2 không hẹp hơn
+  let col1 = null, fbW = 0, userW = null; // userW = độ rộng cột 1 do người dùng kéo (chỉ trong phiên)
+
+  // Cột 1 = tổ tiên của tiêu đề "Chats" cao gần hết màn hình, có cha rộng hơn hẳn
+  function findCol1() {
+    const h1 = [...document.querySelectorAll('h1')].find(h => /^(chats|đoạn chat)$/i.test(h.textContent.trim()) && visible(h));
+    if (!h1) return null;
+    for (let n = h1; n.parentElement && n.parentElement !== document.body; n = n.parentElement) {
+      const r = n.getBoundingClientRect(), pr = n.parentElement.getBoundingClientRect();
+      if (r.height >= innerHeight * 0.6 && pr.width > r.width + 300) return n;
+    }
+    return null;
+  }
+
+  // Độ rộng cột 1 sao cho cột 2 = CHAT_W (cột 3 "thông tin" nếu đang mở vẫn giữ nguyên)
+  function defaultW() {
+    const parent = col1.parentElement.getBoundingClientRect();
+    let others = 0;   // các cột khác ngoài cột 1 & cột 2 (vd. cột thông tin bên phải)
+    const kids = [...col1.parentElement.children].filter(k => k !== col1 && k.getBoundingClientRect().width > 0);
+    kids.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width);
+    kids.slice(1).forEach(k => { others += k.getBoundingClientRect().width; }); // kids[0] = cột 2 (rộng nhất)
+    return parent.width - others - CHAT_W;
+  }
+
+  function setCol1(w) {
+    const max = col1.parentElement.getBoundingClientRect().width - COL2_MIN;
+    w = Math.round(Math.max(COL1_MIN, Math.min(w, max)));
+    for (const k of ['width', 'min-width', 'max-width', 'flex-basis']) col1.style.setProperty(k, w + 'px', 'important');
+    col1.style.setProperty('flex-shrink', '0', 'important');
+    // Khối con mang độ rộng cố định cũ của Facebook (fbW) → cho giãn 100% theo cột
+    col1.querySelectorAll(':scope > *, :scope > * > *, :scope > * > * > *, :scope > * > * > * > *').forEach(el => {
+      if (!el.hasAttribute('data-mc-fill') && Math.abs(el.getBoundingClientRect().width - fbW) < 2) el.setAttribute('data-mc-fill', '');
+    });
+  }
+
+  function splitter() {
+    const c = findCol1();
+    if (!c) { document.getElementById('mc-split')?.remove(); return; }
+    if (c !== col1) { col1 = c; fbW = c.getBoundingClientRect().width; }
+    setCol1(userW ?? defaultW());
+    let bar = document.getElementById('mc-split');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'mc-split';
+      bar.title = 'Kéo để đổi độ rộng · Double-click: khung chat về 800px';
+      bar.addEventListener('pointerdown', e => {
+        e.preventDefault(); bar.setPointerCapture(e.pointerId);
+        bar.classList.add('drag'); document.documentElement.classList.add('mc-dragging');
+      });
+      bar.addEventListener('pointermove', e => {
+        if (!bar.classList.contains('drag') || !col1) return;
+        userW = e.clientX - col1.getBoundingClientRect().left;
+        setCol1(userW); placeSplit();
+      });
+      bar.addEventListener('pointerup', () => { bar.classList.remove('drag'); document.documentElement.classList.remove('mc-dragging'); });
+      bar.addEventListener('dblclick', () => { userW = null; splitter(); });
+      document.body.appendChild(bar);
+    }
+    placeSplit();
+  }
+  // Đặt thanh kéo ngay mép phải cột 1
+  function placeSplit() {
+    const bar = document.getElementById('mc-split');
+    if (!bar || !col1) return;
+    const r = col1.getBoundingClientRect();
+    Object.assign(bar.style, { left: r.right + 'px', top: r.top + 'px', height: r.height + 'px' });
+  }
+  addEventListener('resize', () => { if (col1) { setCol1(userW ?? defaultW()); placeSplit(); } });
+
+  /* ============================================================
+   * 3e) ẨN NÚT Home / Video / Friends / Gaming TRÊN THANH TRÊN CÙNG (giữ Marketplace)
+   *     Chỉ trên trang tin nhắn (/messages). Không dựa vào chữ: tìm link Marketplace,
+   *     leo lên tới danh sách nút, ẩn mọi nút anh em khác có link.
+   * ============================================================ */
+  function hideTopNav() {
+    if (!opt.topnav || !/^\/messages/.test(location.pathname)) return;
+    const banner = document.querySelector('[role="banner"]');
+    const mkt = banner && banner.querySelector('a[href*="/marketplace"]');
+    if (!mkt) return;
+    let box = mkt;
+    while (box.parentElement && box.parentElement !== banner && box.parentElement.querySelectorAll('a[href]').length < 3) box = box.parentElement;
+    const list = box.parentElement;
+    if (!list || list === banner) return;
+    [...list.children].forEach(k => {
+      if (k !== box && k.querySelector('a[href]') && !k.hasAttribute('data-mc-hide')) mark(k, 'topnav');
+    });
+  }
+
   /* ============================================================
    * 4) THEO DÕI THAY ĐỔI (Messenger là SPA, đổi chat không tải lại trang)
    * ============================================================ */
   document.documentElement.classList.toggle('mc-show-pin', !opt.pin);
-  const runAll = () => { scan(); hideCommunities(); applyMedia(); };
+  const runAll = () => { scan(); hideCommunities(); applyMedia(); hideTopNav(); splitter(); };
   let timer = null;
   new MutationObserver(() => {
     if (timer) return;
@@ -403,6 +506,13 @@
     beep();
     alert(`Ẩn tab Communities: ${opt.communities ? 'BẬT' : 'TẮT'}`);
   });
+  GM_registerMenuCommand(`🧭 Ẩn Home/Video/Friends/Gaming: ${opt.topnav ? 'BẬT' : 'TẮT'} (bấm để đổi)`, () => {
+    opt.topnav = !opt.topnav; set('hideTopNav', opt.topnav);
+    opt.topnav ? hideTopNav() : unhide('topnav');
+    beep();
+    alert(`Ẩn Home/Video/Friends/Gaming: ${opt.topnav ? 'BẬT' : 'TẮT'}`);
+  });
+  GM_registerMenuCommand('↔️ Khung chat về 800px', () => { userW = null; splitter(); });
   GM_registerMenuCommand('🙈 Ẩn/hiện ảnh + avatar của chat đang mở', toggleChat);
   GM_registerMenuCommand('⚙️ Mở bảng cài đặt', openPanel);
 
@@ -428,5 +538,5 @@
   });
 
   console.info('[Messenger Cleaner] đã chạy ✅', opt);
-  document.documentElement.setAttribute('data-mc-loaded', '1.5.0'); // dấu hiệu script đã chạy
+  document.documentElement.setAttribute('data-mc-loaded', '1.6.0'); // dấu hiệu script đã chạy
 })();
