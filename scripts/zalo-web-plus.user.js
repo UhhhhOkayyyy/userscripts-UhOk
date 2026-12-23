@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Zalo Web+ (Cảnh)
 // @namespace    canh.zalo.plus
-// @version      2.1.1
+// @version      2.1.2
 // @description  Ẩn banner, tin chưa đọc tô cam + nhấp nháy + số đỏ, ẩn ảnh/video/avatar theo người (chat 1-1), dịch tin nhắn, ẩn người khỏi danh sách, theme, trang chủ
 // @match        https://chat.zalo.me/*
 // @run-at       document-start
@@ -708,6 +708,20 @@ ${open} #messageViewScroll .zavatar,${open} #header .zavatar{background:#888!imp
     const u = linkOf(e.target); if (!u) return;
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     if (/^https?:/i.test(u)) window.open(u, '_blank', 'noopener,noreferrer'); else location.href = u;   // mailto/tel → ứng dụng mặc định của máy
+  }, true);
+
+  /* ---------- dán chữ vào ô soạn tin: luôn dán dạng chữ thường ----------
+     Dán từ Google Keep / web (clipboard có HTML) → bộ soạn tin của Zalo không nhận là có chữ: không hiện nút Gửi, Enter không gửi.
+     Chặn lần dán đó và chèn lại bằng insertText (giống gõ phím) để Zalo cập nhật trạng thái. Dán ảnh / file: để Zalo tự xử lý. */
+  document.addEventListener('paste', e => {
+    const box = e.target.closest?.('#chatViewContainer [contenteditable="true"]');
+    const cd = e.clipboardData;
+    if (!box || !cd || box.closest('#zp-hbtns,.zp-panel')) return;
+    if (cd.files?.length || [...(cd.items || [])].some(i => i.kind === 'file')) return;   // ảnh / file → Zalo
+    const text = cd.getData('text/plain');
+    if (!text || !cd.types.includes('text/html')) return;   // chữ thường sẵn → Zalo dán như bình thường
+    e.preventDefault(); e.stopImmediatePropagation();
+    document.execCommand('insertText', false, text.replace(/\r\n?/g, '\n').replace(/[\u200B-\u200D\uFEFF]/g, ''));   // bỏ ký tự vô hình
   }, true);
 
   /* ---------- thanh ngăn giữa danh sách và khung chat: kéo để rộng / hẹp ---------- */

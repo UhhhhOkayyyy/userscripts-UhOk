@@ -81,6 +81,7 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 - List/chat splitter: `applySideW()`, `placeSplitter()` (`#zp-split`, drag to resize, double-click = default).
 - Reminders: CSS `.message-info:has(.reminder-msg-info-text)`; `fillReminders()` restores titles cut with "..." from `topic_v2`.
 - Layout: CSS `#contact-search{order:99}`, `#chatViewContainer>#header{order:99}` (bars at the bottom). `#chatViewContainer>*{flex-shrink:0}` + only the child holding `#messageView` flexes: otherwise the composer shrinks in some chats (no Send button, Enter does nothing).
+- Paste: capture `paste` listener on `#chatViewContainer [contenteditable]`: rich-text paste (clipboard has `text/html`, e.g. Google Keep) is replaced by `execCommand('insertText')` with plain text, otherwise Zalo shows no Send button and Enter does nothing. Files/images are left to Zalo.
 - Banners: `killBanners()`. Nav/settings UI: `makeTab()`, `addNavButtons()`, `panel()` (closes on one click outside), `confirmBtn()`, `openSettings()`.
 - Translation: `LANGS`, `gtranslate()` (key `from\u0001to\u0001text`), `pumpTr()`, `translateMsg()`, `translateAll()`, `clearTr()`. Home view: `goHome()`, `homeRender()` (fixed panel right of `#sidebarNav`).
 
