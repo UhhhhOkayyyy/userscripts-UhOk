@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Search: gọn tab (All, Images, AI Mode, Tools)
 // @namespace    GoogleSearchTabs
-// @version      1.4.3
+// @version      1.5.0
 // @description  Chỉ giữ tab Tất cả, Hình ảnh, Chế độ AI, Công cụ; các tab khác (Mua sắm, Video, Video ngắn, Tin tức…) chuyển vào nút trong Công cụ. Gom các tab lại và căn giữa. Chạy được trên Tampermonkey Firefox Android.
 // @match        https://www.google.com/search*
 // @match        https://www.google.com.vn/search*
@@ -20,8 +20,8 @@
 
     // ===== [A] NHẬN DIỆN TAB =====
     // Tab được giữ lại (so theo chữ, VI + EN). Không dịch các chuỗi này — dùng để khớp chữ trên trang.
-    const KEEP_RE = /^(all|tất cả|images|hình ảnh|ai mode|chế độ ai|tools|công cụ)$/i;
-    const TOOLS_RE = /^(tools|công cụ)$/i;
+    const KEEP_RE = /^(all|tất cả|images|hình ảnh|ai mode|chế độ ai|(search )?tools|công cụ( tìm kiếm)?)$/i;
+    const TOOLS_RE = /^((search )?tools|công cụ( tìm kiếm)?)$/i;
     const SAVES_RE = /^(saves|saved|đã lưu|mục đã lưu)$/i;
     // Tên mọi tab của Google (để nhận ra hàng tab trên mọi trang con: Tất cả, Hình ảnh, Video…)
     const TAB_NAME_RE = /^(all|tất cả|images|hình ảnh|ai mode|chế độ ai|videos?|shopping|mua sắm|short videos|video ngắn|news|tin tức|web|books|sách|forums|diễn đàn|flights|chuyến bay|finance|tài chính|maps|bản đồ|more|thêm)$/i;
@@ -51,10 +51,12 @@
     const PRE_HIDE = [
         'a[href*="udm=7&"]', 'a[href$="udm=7"]', 'a[href*="udm=28"]', 'a[href*="udm=39"]',
         'a[href*="udm=18"]', 'a[href*="udm=14"]', 'a[href*="udm=36"]', 'a[href*="udm=41"]',
+        // Bản điện thoại dùng tên thay cho số
+        'a[href*="udm=vids"]', 'a[href*="udm=short_vids"]', 'a[href*="udm=web"]', 'a[href*="udm=books"]',
         'a[href*="tbm="]', 'a[href*="/travel/"]', 'a[href*="/maps"]', 'a[href*="/finance"]',
     ].join(',');
     const css = `
-        [role="navigation"] [role="list"] > [role="listitem"]:has(${PRE_HIDE}) { display: none !important; }
+        [role="navigation"] [role="list"] > :has(${PRE_HIDE}) { display: none !important; }
         [${MARK}="hide"] { display: none !important; }
         /* Panel tab ẩn: nổi trên trang, căn giữa màn hình, xếp hàng ngang (tự xuống dòng) */
         #${PANEL_ID} {
@@ -106,6 +108,10 @@
         try { return new URL(a.href, location.href).searchParams; } catch (e) { return null; }
     }
 
+    // Bản điện thoại có 1 hàng tab giả (khung chờ lúc tải, nằm trong header, sau đó bị display:none)
+    // đứng TRƯỚC hàng thật -> chỉ nhận hàng đang thật sự hiện trên trang.
+    const isShown = el => el.isConnected && el.getClientRects().length > 0;
+
     // Tìm hàng tab: cha chung của link "Hình ảnh" (udm=2) chứa >= 3 mục
     function findTabRow() {
         const tabLinks = [...document.querySelectorAll('a[href*="udm="], a[href*="tbm="], a[href*="/search?"]')]
@@ -115,7 +121,10 @@
             while (row && row.parentElement && row !== document.body) {
                 const p = row.parentElement;
                 const names = [...p.children].filter(c => TAB_NAME_RE.test(txt(c)) || TAB_NAME_RE.test(txt(c.querySelector('a') || c))).length;
-                if (p.children.length >= 3 && names >= 2) return p;
+                if (p.children.length >= 3 && names >= 2) {
+                    if (isShown(p)) return p;
+                    break;      // hàng giả/đang ẩn -> thử link tiếp theo
+                }
                 row = p;
             }
         }
@@ -170,14 +179,20 @@
 
     // Đặt panel ngay dưới hàng tab (toạ độ theo trang, căn giữa màn hình bằng CSS)
     function placePanel(panel, row) {
-        const r = row.getBoundingClientRect();
-        panel.style.top = (r.bottom + window.scrollY + 6) + 'px';
+        let bottom = row.getBoundingClientRect().bottom;
+        // Màn hình hẹp: bộ lọc của Google mở ngay dưới hàng tab -> đặt panel dưới bộ lọc
+        const menus = document.getElementById('hdtbMenus');
+        if (document.documentElement.clientWidth < 600 && menus && isShown(menus)) {
+            const m = menus.getBoundingClientRect();
+            if (m.height && m.bottom > bottom && m.top < bottom + 80) bottom = m.bottom;
+        }
+        panel.style.top = (bottom + window.scrollY + 6) + 'px';
     }
 
     // ===== [C] BỐ CỤC: All + Images Ở GIỮA, AI Mode + Công cụ SÁT MÉP PHẢI =====
     // Dời từng mục bằng `position: relative; left` (không đổi thứ tự DOM của Google).
     // Màn hình hẹp (điện thoại) không đủ chỗ -> gom tất cả lại và căn giữa như cũ.
-    const RIGHT_RE = /^(ai mode|chế độ ai|tools|công cụ)$/i;
+    const RIGHT_RE = /^(ai mode|chế độ ai|(search )?tools|công cụ( tìm kiếm)?)$/i;
     const shift = (el, dx) => {
         el.style.setProperty('position', 'relative', 'important');
         el.style.setProperty('left', dx + 'px', 'important');
@@ -230,14 +245,16 @@
         const g = span(visible.concat(toolsBox ? [toolsBox] : []));
         if (!g) return;
         let dx = Math.round(vw / 2 - (g.left + g.right) / 2);
-        dx = Math.max(dx, 8 - g.left);
         dx = Math.min(dx, vw - 8 - g.right);
+        dx = Math.max(dx, 8 - g.left);      // không đủ chỗ thì ưu tiên thấy mép trái (phần dư vuốt ngang được)
         [row, toolsBox].filter(Boolean).forEach(el => shift(el, dx));
     }
 
     function findTools(row) {
         // 1) Nút Công cụ thật của Google có id cố định
-        const byId = document.getElementById('hdtb-tls');
+        //    (bản điện thoại không có id, nhận ra qua aria-controls="hdtbMenus")
+        const byId = document.getElementById('hdtb-tls') ||
+            [...document.querySelectorAll('[role="button"][aria-controls="hdtbMenus"]')].find(isShown);
         if (byId) return byId;
         // 2) Dò theo chữ, leo dần lên tối đa 10 cấp (Công cụ thường nằm ở nhánh khác, khá xa hàng tab)
         let scope = row;
@@ -265,8 +282,9 @@
         busy = true;
         try {
             // Dùng lại hàng tab đã tìm nếu vẫn còn trên trang (đỡ quét cả DOM mỗi khung hình)
-            const row = (lastRow && lastRow.isConnected) ? lastRow : findTabRow();
+            const row = (lastRow && isShown(lastRow)) ? lastRow : findTabRow();
             if (!row) return;
+            if (lastRow && lastRow !== row) lastRow.removeAttribute(MARK);
             row.setAttribute(MARK, 'row');
 
             const visible = [];
@@ -297,7 +315,13 @@
             if (tools && !tools.hasAttribute('data-gst-tools')) {
                 tools.setAttribute('data-gst-tools', '1');
                 // Bấm Công cụ: vẫn mở bộ lọc của Google + bật/tắt hàng nút tab ẩn
-                tools.addEventListener('click', () => { placePanel(panel, row); panel.classList.toggle('open'); }, true);
+                tools.addEventListener('click', () => {
+                    const cur = lastRow || row;
+                    placePanel(panel, cur);
+                    panel.classList.toggle('open');
+                    // Chờ Google mở bộ lọc rồi đặt lại panel để không che bộ lọc (điện thoại)
+                    setTimeout(() => placePanel(panel, cur), 350);
+                }, true);
             }
 
             // Ẩn nút "Saves"/"Đã lưu" (trang Hình ảnh) nằm ngoài hàng tab
@@ -310,6 +334,10 @@
             });
 
             const toolsBox = toolsBoxOf(tools, row);
+            // Điện thoại: khối Công cụ có thêm vạch ngăn + "Feedback" phía sau -> ẩn cho gọn
+            if (toolsBox && tools.parentElement === toolsBox && tools.matches('[aria-controls="hdtbMenus"]:not(#hdtb-tls)')) {
+                for (let n = tools.nextElementSibling; n; n = n.nextElementSibling) n.setAttribute(MARK, 'hide');
+            }
             layoutRow(row, visible, toolsBox);
             lastRow = row; lastVisible = visible; lastToolsBox = toolsBox; lastTools = tools;
         } finally {
