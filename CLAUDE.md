@@ -16,6 +16,7 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 | `scripts/google-search-tabs.user.js` | google.com/search (also Tampermonkey on Firefox Android) | Keeps only All, Images, AI Mode, Tools tabs; All + Images centered, AI Mode + Tools at the right end (one centered group on narrow screens); tapping Tools also toggles a row of links to the hidden tabs (Shopping, Videos, Short videos, News, …) |
 | `scripts/google-storage-nag-hider.user.js` | drive.google.com, mail.google.com | Hides storage warnings and Google One upgrade prompts (VI + EN) unless usage is >= 94%; Drive opens "My Drive" instead of Home |
 | `scripts/sharepoint-newtab-redirect.user.js` | *.sharepoint.com | Company SharePoint page auto-opened by the browser (Intune startup/new tab/Home) is shown once per time slot (default 7, 12, 17h); other auto-opens redirect to about:blank or Google Translate |
+| `scripts/google-docs-zoom.user.js` | docs.google.com/document | Sets the zoom to 125% once each time a document opens (level saved in GM key `zoom`, changeable from the Tampermonkey menu); Docs only, not Sheets/Slides |
 
 ## Rules for changes
 
@@ -95,6 +96,13 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 - Communities tab: `COMMUNITY_REGEX`, `hideCommunities()`.
 - Column splitter `[3d]`: `COL1_W` (400), `CHAT_W` (800), `TOTAL_W`, `COL1_MIN`, `COL2_MIN`, `DARK_BG`; `findCol1()` (ancestor of the "Chats" `h1` that is >= 60% of the viewport tall and whose parent is 300px+ wider), `findCol2()` (widest sibling, marked `data-mc-col2` once), `fix()`, `setCols(w)` (list = w, chat pane = `TOTAL_W - w`, both inline `!important`; parent gets `data-mc-cols` = dark background + `justify-content: center`; list children with Facebook's old fixed width `fbW` get `data-mc-fill`), `splitter()` (`#mc-split` fixed bar; drag moves the boundary, saved to GM key `col1W` on release with `beep()`), `resetCols()` (double-click / menu: back to 400/800), `placeSplit()`.
 - Top-bar buttons `[3e]`: `hideTopNav()` finds `[role=banner] a[href*="/marketplace"]`, climbs to the list holding >= 3 links and hides every other sibling with a link (`data-mc-hide="topnav"`); option `topnav` / key `hideTopNav`.
+
+### `google-docs-zoom.user.js`
+- `@match` only `/document/d/*` and `/document/u/*/d/*` (Sheets/Slides never run it).
+- `[A]` `DEFAULT_ZOOM` (125), GM key `zoom`, `MAX_TRIES` (40 × 500 ms), `ZOOM_SEL` (`#zoomSelect`, fallback combobox with aria-label "Zoom"/"Thu phóng").
+- `[B]` `press()` (mouseover/mousedown/mouseup/click: Closure toolbar ignores plain `click()`), `zoomBox()`, `currentZoom()` (reads the combo's `input` value).
+- `[C]` `apply()` alternates `pickFromMenu()` (open the list, press the `.goog-menuitem` whose text is `125%`) and `typeIntoInput()` (type `125%` + Enter) until the toolbar shows the wanted level; runs once per page load so manual zoom changes stay. If the level can't be read, it presses once and stops.
+- `[D]` menu: change the default level (50–200), `ding()` on save.
 
 ### Small scripts
 `cashflow-hide-banner`, `default-media-volume`, `facebook-emoji-sticker-preloader`: under 60 lines each; read them whole.

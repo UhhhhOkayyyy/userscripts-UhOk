@@ -14,6 +14,7 @@ Scripts update themselves from the `main` branch via `@updateURL`.
 | Google Search: only All, Images, AI Mode, Tools tabs, centered (works on Firefox Android) | google.com/search | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/google-search-tabs.user.js) |
 | Google Drive + Gmail: hide storage warnings and upgrade prompts below 94%; Drive opens My Drive | drive.google.com, mail.google.com | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/google-storage-nag-hider.user.js) |
 | SharePoint: the browser-opened company start page shows only once per time slot (default 7:00, 12:00, 17:00); other auto-opens go to a blank page or Google Translate | *.sharepoint.com | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/sharepoint-newtab-redirect.user.js) |
+| Google Docs: open every document at 125% zoom (level changeable in the Tampermonkey menu); Docs only, not Sheets | docs.google.com/document | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/google-docs-zoom.user.js) |
 
 ## Getting updates quickly
 
