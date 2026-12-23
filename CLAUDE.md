@@ -100,8 +100,9 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 ### `google-docs-zoom.user.js`
 - `@match` only `/document/d/*` and `/document/u/*/d/*` (Sheets/Slides never run it).
 - `[A]` `DEFAULT_ZOOM` (125), GM key `zoom`, `MAX_TRIES` (40 × 500 ms), `ZOOM_SEL` (`#zoomSelect`, fallback combobox with aria-label "Zoom"/"Thu phóng").
-- `[B]` `press()` (mouseover/mousedown/mouseup/click: Closure toolbar ignores plain `click()`), `zoomBox()`, `currentZoom()` (reads the combo's `input` value).
-- `[C]` `apply()` alternates `pickFromMenu()` (open the list, press the `.goog-menuitem` whose text is `125%`) and `typeIntoInput()` (type `125%` + Enter) until the toolbar shows the wanted level; runs once per page load so manual zoom changes stay. If the level can't be read, it presses once and stops.
+- `[A]` also `PRESETS` (levels in Docs' zoom list; other levels are typed).
+- `[B]` `press()` fires the full hover + press sequence (pointerover/enter, mouseover/enter, pointermove/mousemove, pointerdown/mousedown, pointerup/mouseup/click): Closure menus act only on a hovered item, plain `click()` or a single event does nothing. `pressEnter()` = keydown + keypress with `keyCode`/`charCode` 13. `loading()` = `goog-toolbar-combo-button-disabled` while Docs loads. `currentZoom()` reads the combo's `input` value.
+- `[C]` `findMenu()` (combo `aria-owns`, fallback visible `.goog-menu` containing 100%), `pickFromMenu()` (press `#zoomSelect`, then press the last `.goog-menuitem` whose text is `125%`, on its first child `.goog-menuitem-content`), `typeIntoInput()` (non-preset levels), `closeMenu()` (blur, outside press on `body` one task later, then focus back to the editor element from `focusedEl()`, which looks into Docs' hidden iframe). `apply()` waits for a visible tab and an enabled zoom box, retries until the toolbar shows the wanted level; runs once per page load so manual changes stay. Technique follows the open-source "Default zoom for Google Workspace" extension (vernak2539).
 - `[D]` menu: change the default level (50–200), `ding()` on save.
 
 ### Small scripts
