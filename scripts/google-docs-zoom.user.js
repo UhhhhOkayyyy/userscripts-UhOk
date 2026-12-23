@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Google Docs: zoom mặc định 125%
 // @namespace    GoogleDocsDefaultZoom
-// @version      1.1.0
+// @version      1.1.1
 // @description  Mỗi lần mở một tài liệu Google Docs, tự chọn mức zoom 125% (đổi được qua menu Tampermonkey). Chỉ Google Docs, không áp dụng cho Google Sheets/Slides.
 // @match        https://docs.google.com/document/d/*
 // @match        https://docs.google.com/document/u/*/d/*
@@ -43,7 +43,9 @@
         const r = el.getBoundingClientRect();
         const x = r.left + r.width / 2, y = r.top + r.height / 2;
         const fire = (type, buttons) => {
-            const init = { bubbles: !/enter$/.test(type), cancelable: true, composed: true, view: window,
+            // KHÔNG truyền view: window. Trong sandbox Tampermonkey (@grant GM_*), "window" là proxy, không phải Window thật
+            // → new MouseEvent(...) báo lỗi TypeError và script dừng im lặng (lỗi của bản 1.0.0 / 1.1.0)
+            const init = { bubbles: !/enter$/.test(type), cancelable: true, composed: true,
                            clientX: x, clientY: y, screenX: x, screenY: y, button: 0, buttons };
             const ev = type.startsWith('pointer') && window.PointerEvent
                 ? new PointerEvent(type, { ...init, pointerId: 1, pointerType: 'mouse', isPrimary: true })
@@ -144,13 +146,14 @@
         }
         console.info('[Docs Zoom] không đặt được zoom sau', MAX_TRIES, 'lần thử');
     }
-    setTimeout(apply, 1000);   // chờ thanh công cụ vẽ xong
+    // chờ thanh công cụ vẽ xong; lỗi bất ngờ thì in ra Console để dễ báo lại
+    setTimeout(() => apply().catch(e => console.error('[Docs Zoom] lỗi:', e)), 1000);
 
     // ===== [D] MENU TAMPERMONKEY =====
     GM_registerMenuCommand(`🔍 Đổi mức zoom mặc định (hiện: ${zoom()}%)`, () => {
         const v = parseInt(prompt('Mức zoom mặc định khi mở Google Docs (%):', zoom()), 10);
         if (!v || v < 50 || v > 200) return alert('Nhập số từ 50 đến 200.');
         GM_setValue('zoom', v); ding();
-        apply();   // áp dụng ngay cho tài liệu đang mở
+        apply().catch(e => console.error('[Docs Zoom] lỗi:', e));   // áp dụng ngay cho tài liệu đang mở
     });
 })();
