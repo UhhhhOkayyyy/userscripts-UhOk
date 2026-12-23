@@ -16,6 +16,15 @@ Scripts update themselves from the `main` branch via `@updateURL`.
 | SharePoint: the browser-opened company start page shows only once per time slot (default 7:00, 12:00, 17:00); other auto-opens go to a blank page or Google Translate | *.sharepoint.com | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/sharepoint-newtab-redirect.user.js) |
 | Google Docs: open every document at 125% zoom (level changeable in the Tampermonkey menu); Docs only, not Sheets | docs.google.com/document | [Install](https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/google-docs-zoom.user.js) |
 
+## Third-party scripts
+
+Scripts by other authors that I also use. They are not in this repo and update from their own sources.
+
+| Script | Author / source | Install |
+|---|---|---|
+| AdGuard Popup Blocker 2.2 | AdGuard | [Install](https://cdn.adguard.com/public/Userscripts/AdguardPopupBlocker/2.2/popupblocker.user.js) |
+| I don't care about cookies | Greasy Fork (script 522645) | [Install](https://update.greasyfork.org/scripts/522645/I%20don%27t%20care%20about%20cookies.user.js) |
+
 ## Getting updates quickly
 
 Tampermonkey checks for updates on the interval set in Dashboard → Settings → *Userscript Update*.
