@@ -7,17 +7,17 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 
 | File | Site | What it does |
 |---|---|---|
-| `scripts/zalo-web-plus.user.js` | chat.zalo.me | Hides banners; orange blinking unread rows + red unread count; per-person (1-1 chat) and per-image hiding of media/avatar; message translation with language pickers; links open in a new tab; resizable list; hide people from the list; themes; home view |
-| `scripts/google-chat-plus.user.js` | chat.google.com | Yellow blinking unread conversations; hover preview of the last message; bright highlight of the open conversation; 🎨 Theme button next to the "Chat" logo (top left) |
-| `scripts/messenger-cleaner.user.js` | facebook.com, messenger.com | Hides payment promo banners (Zalopay etc.), the pinned-message bar, the Communities tab and the top-bar Home/Video/Friends/Gaming buttons (Marketplace stays, `/messages` only); fixed columns (chat list 400px, chat pane 800px, dark background in the empty space, columns centered) with a draggable splitter between them (saved across reloads); per-chat blur of images/avatars/stickers/GIFs (only text stays readable); 🐵/🙈 button next to the chat name in the chat header; ⚙️ settings button next to the "Chats" title opens a panel (current chat on/off, option switches, list of hidden chats); 👁/🙈 button on each image/sticker to show/hide it individually |
-| `scripts/facebook-emoji-sticker-preloader.user.js` | facebook.com, messenger.com | Opens the emoji/sticker panels once to preload icons |
-| `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app, in any language (hidden by the `.warning-bar` class, not by text) |
-| `scripts/default-media-volume.user.js` | all sites | Sets the default media volume to 10% |
-| `scripts/google-search-tabs.user.js` | google.com/search (also Tampermonkey on Firefox Android) | Keeps only All, Images, AI Mode, Tools tabs; All + Images centered, AI Mode + Tools at the right end (one centered group on narrow screens); tapping Tools also toggles a row of links to the hidden tabs (Shopping, Videos, Short videos, News, …) |
 | `scripts/google-ai-collapse.user.js` | google.com/search | Collapses the AI Overview into a full-width orange bar; opening it also presses Google's "Show more"; a floating collapse button stays at the right of the column while scrolling; Tampermonkey menu switches between collapse and hide completely |
-| `scripts/google-storage-nag-hider.user.js` | drive.google.com, mail.google.com | Hides storage warnings and Google One upgrade prompts (VI + EN) unless usage is >= 94%; Drive opens "My Drive" instead of Home |
-| `scripts/sharepoint-newtab-redirect.user.js` | *.sharepoint.com | Company SharePoint page auto-opened by the browser (Intune startup/new tab/Home) is shown once per time slot (default 7, 12, 17h); other auto-opens redirect to about:blank or Google Translate |
 | `scripts/google-docs-zoom.user.js` | docs.google.com/document | Sets the zoom to 125% once each time a document opens (level saved in GM key `zoom`, changeable from the Tampermonkey menu); Docs only, not Sheets/Slides |
+| `scripts/sharepoint-newtab-redirect.user.js` | *.sharepoint.com | Company SharePoint page auto-opened by the browser (Intune startup/new tab/Home) is shown once per time slot (default 7, 12, 17h); other auto-opens redirect to about:blank or Google Translate |
+| `scripts/google-storage-nag-hider.user.js` | drive.google.com, mail.google.com | Hides storage warnings and Google One upgrade prompts (VI + EN) unless usage is >= 94%; Drive opens "My Drive" instead of Home |
+| `scripts/google-search-tabs.user.js` | google.com/search (also Tampermonkey on Firefox Android) | Keeps only All, Images, AI Mode, Tools tabs; All + Images centered, AI Mode + Tools at the right end (one centered group on narrow screens); tapping Tools also toggles a row of links to the hidden tabs (Shopping, Videos, Short videos, News, …) |
+| `scripts/default-media-volume.user.js` | all sites | Sets the default media volume to 10% |
+| `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app, in any language (hidden by the `.warning-bar` class, not by text) |
+| `scripts/facebook-emoji-sticker-preloader.user.js` | facebook.com, messenger.com | Opens the emoji/sticker panels once to preload icons |
+| `scripts/messenger-cleaner.user.js` | facebook.com, messenger.com | Hides payment promo banners (Zalopay etc.), the pinned-message bar, the Communities tab and the top-bar Home/Video/Friends/Gaming buttons (Marketplace stays, `/messages` only); fixed columns (chat list 400px, chat pane 800px, dark background in the empty space, columns centered) with a draggable splitter between them (saved across reloads); per-chat blur of images/avatars/stickers/GIFs (only text stays readable); 🐵/🙈 button next to the chat name in the chat header; ⚙️ settings button next to the "Chats" title opens a panel (current chat on/off, option switches, list of hidden chats); 👁/🙈 button on each image/sticker to show/hide it individually |
+| `scripts/google-chat-plus.user.js` | chat.google.com | Yellow blinking unread conversations; hover preview of the last message; bright highlight of the open conversation; 🎨 Theme button next to the "Chat" logo (top left) |
+| `scripts/zalo-web-plus.user.js` | chat.zalo.me | Hides banners; orange blinking unread rows + red unread count; per-person (1-1 chat) and per-image hiding of media/avatar; message translation with language pickers; links open in a new tab; resizable list; hide people from the list; themes; home view |
 
 ## Rules for changes
 
@@ -30,7 +30,7 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
    `https://raw.githubusercontent.com/UhhhhOkayyyy/userscripts_Canh/main/scripts/<file>`.
 5. **No secrets in code** (the repo is public). Read secrets with `GM_getValue`; the user enters them once via `GM_registerMenuCommand`.
 6. Before pushing, run `node --check scripts/*.user.js`.
-7. New script: add it to the table above and to `README.md`.
+7. New script: always add it to `README.md` and to the table above, as the **first row** of each table (newest script first).
 8. Defaults for scripts with a UI: a theme list (Dim, Dracula, Luxury, Business, Silk, Classic, Indigo, Neon, Glass, Sky, Dark, Night; reorderable, pinnable, deletable), a confirmation before every delete, and a sound when a save finishes.
 9. Workflow: create a branch, commit, push, then ask the user whether to merge into `main`.
 
