@@ -14,6 +14,7 @@ Tampermonkey auto-updates each script from its `@updateURL`, which points to the
 | `scripts/cashflow-hide-banner.user.js` | script.google.com/macros | Hides the Google Apps Script warning banner on the CashFlow web app, in any language (hidden by the `.warning-bar` class, not by text) |
 | `scripts/default-media-volume.user.js` | all sites | Sets the default media volume to 10% |
 | `scripts/google-search-tabs.user.js` | google.com/search (also Tampermonkey on Firefox Android) | Keeps only All, Images, AI Mode, Tools tabs; All + Images centered, AI Mode + Tools at the right end (one centered group on narrow screens); tapping Tools also toggles a row of links to the hidden tabs (Shopping, Videos, Short videos, News, …) |
+| `scripts/google-ai-collapse.user.js` | google.com/search | Collapses the AI Overview into a full-width orange bar; opening it also presses Google's "Show more"; a floating collapse button stays at the right of the column while scrolling; Tampermonkey menu switches between collapse and hide completely |
 | `scripts/google-storage-nag-hider.user.js` | drive.google.com, mail.google.com | Hides storage warnings and Google One upgrade prompts (VI + EN) unless usage is >= 94%; Drive opens "My Drive" instead of Home |
 | `scripts/sharepoint-newtab-redirect.user.js` | *.sharepoint.com | Company SharePoint page auto-opened by the browser (Intune startup/new tab/Home) is shown once per time slot (default 7, 12, 17h); other auto-opens redirect to about:blank or Google Translate |
 | `scripts/google-docs-zoom.user.js` | docs.google.com/document | Sets the zoom to 125% once each time a document opens (level saved in GM key `zoom`, changeable from the Tampermonkey menu); Docs only, not Sheets/Slides |
@@ -52,6 +53,14 @@ New scripts mark sections with `// ===== [A] ... =====` comments.
 - `txt(el)`: first non-empty text line (mobile tabs may carry an extra line/icon), used for every name match.
 - `[D]` Debug overlay: add `&gstdebug=1` to a search URL to show a status box (version, row, visible tabs, Tools, tab links found). Use it to diagnose mobile (Firefox Android) without DevTools.
 - `apply()`: main pass. `schedule()` runs it on the next animation frame (throttle, not debounce: Google mutates the DOM constantly while loading). The observer watches `document.documentElement` from document-start. `lastRow`/`lastTools` are reused while still connected.
+
+### `google-ai-collapse.user.js`
+- `[A]` `AI_SEL` (Google's attributes on the AI block), `LABEL_RE` (fallback by heading text, VI/EN), `ASK_RE` ("Ask anything" box), `MORE_RE` ("Show more" button), `SKIP`/`STOP`/`FOREIGN` (limits for `climb()`). Fix here if Google changes its markup.
+- `[B]` CSS and colors. State lives on `<html>`: `data-gac-open`, `data-gac-hide`. Collapsed content uses `height: 0` + `visibility: hidden`, not `display: none`, so Google can still measure it. `setOpen()`, `makeBar()`, `clickShowMore()` (presses each button once).
+- `[B2]` `columnOf()` measures column 1 (`#center_col`, widened to the AI text); `layout()` sets the bar width and places the fixed `#gac-side` button.
+- `[C]` `climb()` finds the outermost block without real results; `findByLabel()` is the text fallback.
+- `[D]` `scan()` runs on every DOM change (before paint, so no flash) and again after 300 ms with the text fallback. AI Mode (`udm=50`) is left alone.
+- `[E]` Tampermonkey menu: collapse or hide completely (GM key `hide`).
 
 ### `google-storage-nag-hider.user.js`
 - `SHOW_FROM_PERCENT` (94): at or above it nothing is hidden.
