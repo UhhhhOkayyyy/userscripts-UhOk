@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Zalo Web+ (Cảnh)
 // @namespace    canh.zalo.plus
-// @version      2.1.3
+// @version      2.1.4
 // @description  Ẩn banner, tin chưa đọc tô cam + nhấp nháy + số đỏ, ẩn ảnh/video/avatar theo người (chat 1-1), dịch tin nhắn, ẩn người khỏi danh sách, theme, trang chủ
 // @match        https://chat.zalo.me/*
 // @run-at       document-start
@@ -713,17 +713,29 @@ ${open} #messageViewScroll .zavatar,${open} #header .zavatar{background:#888!imp
   /* ---------- dán chữ vào ô soạn tin: luôn dán dạng chữ thường ----------
      Dán từ Google Keep / web (clipboard có HTML) → bộ soạn tin của Zalo không nhận là có chữ: không hiện nút Gửi, Enter không gửi.
      Chặn lần dán đó và chèn lại bằng insertText (giống gõ phím) để Zalo cập nhật trạng thái. Dán ảnh / file: để Zalo tự xử lý. */
+  let zpRepaste = false;                                     // lần dán do script tự gửi lại → không xử lý lần nữa
   document.addEventListener('paste', e => {
-    const box = e.target.closest?.('#chatViewContainer [contenteditable="true"]');
+    if (zpRepaste) return;
+    const box = e.target.closest?.('#richInput,#chatViewContainer [contenteditable="true"],#chat-box-input-container-id');
     const cd = e.clipboardData;
     if (!box || !cd || box.closest('#zp-hbtns,.zp-panel')) return;
-    if (cd.files?.length || [...(cd.items || [])].some(i => i.kind === 'file' || /^image\//.test(i.type))) return;   // ảnh / file → Zalo
-    if ([...cd.types].some(t => t === 'Files' || /^image\//.test(t))) return;
-    if (/<img[\s>]/i.test(cd.getData('text/html'))) return;   // "Sao chép ảnh" từ web/Keep: clipboard chỉ có HTML chứa <img> (+ chữ/link) → để Zalo tự lấy ảnh
-    const text = cd.getData('text/plain');
-    if (!text || !cd.types.includes('text/html')) return;   // chữ thường sẵn → Zalo dán như bình thường
+    const types = [...cd.types];
+    console.log('[Zalo+] paste types:', types.join(', ') || '(trống)', '| files:', cd.files?.length || 0);   // để chẩn đoán khi dán lỗi
+    // chỉ can thiệp khi clipboard CHỈ có chữ + HTML (Keep, trang web…); có ảnh / file / kiểu lạ nào khác → để Zalo tự xử lý
+    if (cd.files?.length || [...(cd.items || [])].some(i => i.kind === 'file')) return;
+    if (!types.length || types.some(t => t !== 'text/plain' && t !== 'text/html')) return;
+    if (!types.includes('text/html')) return;                // chữ thường sẵn → Zalo dán như bình thường
+    if (/<img[\s>]/i.test(cd.getData('text/html'))) return;   // HTML có ảnh ("Sao chép ảnh" từ web/Keep) → để Zalo tự lấy ảnh
+    const text = cd.getData('text/plain').replace(/\r\n?/g, '\n').replace(/[\u200B-\u200D\uFEFF]/g, '');   // bỏ ký tự vô hình
+    if (!text) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    document.execCommand('insertText', false, text.replace(/\r\n?/g, '\n').replace(/[\u200B-\u200D\uFEFF]/g, ''));   // bỏ ký tự vô hình
+    // gửi lại lần dán chỉ còn chữ thường cho bộ soạn tin của Zalo; nếu Zalo không nhận thì chèn như gõ phím
+    const dt = new DataTransfer(); dt.setData('text/plain', text);
+    let ev; try { ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }); } catch (err) { ev = null; }
+    zpRepaste = true;
+    const handled = !!ev && ev.clipboardData?.getData('text/plain') === text && !e.target.dispatchEvent(ev);   // Zalo gọi preventDefault = đã nhận
+    zpRepaste = false;
+    if (!handled) document.execCommand('insertText', false, text);
   }, true);
 
   /* ---------- thanh ngăn giữa danh sách và khung chat: kéo để rộng / hẹp ---------- */
