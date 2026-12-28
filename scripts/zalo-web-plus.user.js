@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Zalo Web+ (Cảnh)
 // @namespace    canh.zalo.plus
-// @version      2.1.2
+// @version      2.1.3
 // @description  Ẩn banner, tin chưa đọc tô cam + nhấp nháy + số đỏ, ẩn ảnh/video/avatar theo người (chat 1-1), dịch tin nhắn, ẩn người khỏi danh sách, theme, trang chủ
 // @match        https://chat.zalo.me/*
 // @run-at       document-start
@@ -717,7 +717,9 @@ ${open} #messageViewScroll .zavatar,${open} #header .zavatar{background:#888!imp
     const box = e.target.closest?.('#chatViewContainer [contenteditable="true"]');
     const cd = e.clipboardData;
     if (!box || !cd || box.closest('#zp-hbtns,.zp-panel')) return;
-    if (cd.files?.length || [...(cd.items || [])].some(i => i.kind === 'file')) return;   // ảnh / file → Zalo
+    if (cd.files?.length || [...(cd.items || [])].some(i => i.kind === 'file' || /^image\//.test(i.type))) return;   // ảnh / file → Zalo
+    if ([...cd.types].some(t => t === 'Files' || /^image\//.test(t))) return;
+    if (/<img[\s>]/i.test(cd.getData('text/html'))) return;   // "Sao chép ảnh" từ web/Keep: clipboard chỉ có HTML chứa <img> (+ chữ/link) → để Zalo tự lấy ảnh
     const text = cd.getData('text/plain');
     if (!text || !cd.types.includes('text/html')) return;   // chữ thường sẵn → Zalo dán như bình thường
     e.preventDefault(); e.stopImmediatePropagation();
